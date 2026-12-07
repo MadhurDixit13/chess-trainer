@@ -23,6 +23,7 @@ You need macOS with Homebrew, [uv](https://docs.astral.sh/uv/) and Node 24.
 brew install stockfish zstd
 make install   # server and web dependencies, plus Maia's weights
 make puzzles   # the first run downloads about 300 MB from Lichess
+make openings  # opening names, under 1 MB from GitHub
 make dev       # then open http://localhost:5173
 ```
 
@@ -30,7 +31,8 @@ Enter your Chess.com username under Settings, then import your games.
 
 ## Credits
 
-- Puzzles, games, evaluations and opening names: [Lichess open database](https://database.lichess.org/) (CC0)
+- Puzzles, games and evaluations: [Lichess open database](https://database.lichess.org/) (CC0)
+- Opening names: [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0)
 - Engine: [Stockfish](https://stockfishchess.org/) (GPL-3)
 - Human-like bots: [Maia-3](https://github.com/CSSLab/maia3) (AGPL-3)
 - Board: [Chessground](https://github.com/lichess-org/chessground) (GPL-3)
