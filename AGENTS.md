@@ -16,6 +16,7 @@ Install the prerequisites first: `brew install stockfish zstd`, plus
 | `make dev` | Runs the server on :8100 and the web app on http://localhost:5173. Ctrl-C stops both. |
 | `make check` | Lint, type check and tests for both halves. Run it before calling work done. |
 | `make engines` | Asks Stockfish and Maia for a move, to prove both work. |
+| `make lichess` | Asks Lichess's tablebase and opening explorer one question each, to prove both and the token in `.env` work. |
 | `make puzzles` | Downloads Lichess's puzzles on the first run, then rebuilds `data/puzzles.db`. |
 | `make openings` | Downloads Lichess's opening names on the first run, then rebuilds `data/openings.db`. |
 
@@ -26,16 +27,19 @@ server/chess_trainer/   FastAPI app
   main.py               mounts every router under /api; runs migrations at startup
   db.py                 data/app.db: connections and migrations
   engines.py            starts Stockfish and Maia
+  settings.py           reads LICHESS_TOKEN from the environment or .env
   chesscom/             Chess.com client, game import, storage, routes
   puzzles/              builds data/puzzles.db
   openings/             builds data/openings.db; find_opening names a position
+  lichess/              explorer and tablebase clients, cached in data/
 server/scripts/         scripts run by hand: python -m scripts.<name>
 server/tests/           pytest; fakes.py holds the fake Chess.com
 web/src/
   api.ts                every call to the server
+  board/                Board component (Chessground) and chess.js helpers
   pages/                one component per page
   App.tsx               header and page switching
-data/                   git-ignored: app.db, puzzles.db, openings.db, downloads
+data/                   git-ignored: databases, the Lichess cache, downloads
 ```
 
 ## Working on an issue
@@ -64,12 +68,19 @@ data/                   git-ignored: app.db, puzzles.db, openings.db, downloads
   to `db.MIGRATIONS`. Never edit a migration that has already run, and use
   migrations for data fixes too. Tables are `STRICT`. Times are Unix seconds
   in `INTEGER` columns.
-- **Downloaded reference data** (puzzles, later openings) lives in its own
-  file under `data/`. A script rebuilds it from scratch, writes it as `.part`,
-  then renames it into place.
-- **External APIs:** one request at a time, retrying HTTP 429 with backoff
-  (`chesscom.client.get_json` does both). The User-Agent stays generic, with
-  no personal details.
+- **Downloaded reference data** (puzzles, openings) lives in its own file
+  under `data/`. A script rebuilds it from scratch, writes it as `.part`, then
+  renames it into place.
+- **Caches** of API answers live in their own file under `data/`, such as
+  `lichess_cache.db`. Deleting one is always safe, so there are no
+  migrations: change the schema and delete the file.
+- **Secrets** such as `LICHESS_TOKEN` come from the environment or the
+  git-ignored `.env`, through `settings.py`. Never log or print them.
+- **External APIs:** one request at a time. The User-Agent stays generic,
+  with no personal details.
+  - Chess.com: retry HTTP 429 with backoff (`chesscom.client.get_json`).
+  - Lichess: after a 429, send nothing to that host for a minute, and serve
+    saved answers meanwhile (`lichess.client.LichessClient`).
 - **Chess correctness:** never trust a chess move or evaluation written by an
   AI. Stockfish and the tablebase decide. Check every FEN and move with
   python-chess.
@@ -82,6 +93,9 @@ data/                   git-ignored: app.db, puzzles.db, openings.db, downloads
   `#/settings`. There's no router library yet.
 - An effect that fetches data uses an `ignore` flag, so a reply that arrives
   after the page closes doesn't update it.
+- Every chessboard is `<Board>` from `board/Board.tsx`. The page owns the
+  game: `Board` shows `fen` and reports each legal move to `onMove`, and the
+  page answers with the next FEN, or the same one to refuse the move.
 - Oxlint and `tsc` check the code. Vitest tests logic kept in plain `.ts`
   files. There's no DOM testing library yet, so check UI changes in a browser.
 
@@ -151,6 +165,27 @@ data/                   git-ignored: app.db, puzzles.db, openings.db, downloads
     `position_key()`.
   - Chess.com's `eco` comes from its own book and often follows move order.
     Name openings with `find_opening` instead.
+- **Lichess APIs:**
+  - The explorer moved to `explorer.lichess.org`; old examples use `.ovh`.
+    It needs a token, and without one nginx answers 401 in HTML.
+  - The tablebase ignores the move counters. A "win" with a high halfmove
+    clock can still be a 50-move draw, so check the clock yourself.
+  - A tablebase move's `category` is the opponent's result after it, so the
+    best move reads "loss".
+- **Chessground:**
+  - The npm package is `@lichess-org/chessground`. The old `chessground`
+    package is deprecated.
+  - It knows no chess rules. It won't remove a pawn taken en passant or
+    promote a pawn, so `Board` resets the pieces from the FEN after each
+    move.
+  - It empties the element it's given, so React must render nothing inside
+    it.
+  - Setting a FEN erases the arrows the user drew, so `Board` sends one only
+    when the pieces differ.
+  - It hides unused highlight squares instead of removing them. A browser
+    check must count only squares whose `style.display` isn't `none`.
+- **zsh ties `path` to `PATH`.** A shell loop variable named `path` empties
+  the command search path. Use another name, such as `file`.
 - **httpx2 mock replies built with `content=`** are read when they're made, so
   `num_bytes_downloaded` stays 0. Use `stream=httpx2.ByteStream(...)` to test
   a streamed download.

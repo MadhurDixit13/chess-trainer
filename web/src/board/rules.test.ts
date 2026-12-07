@@ -1,0 +1,186 @@
+import { Chess, DEFAULT_POSITION, type Move } from 'chess.js'
+import { describe, expect, it } from 'vitest'
+import {
+  formatMoves,
+  isPromotion,
+  isSquare,
+  legalDestinations,
+  playMove,
+  positionStatus,
+  promotionPickerSquares,
+  sideToMove,
+} from './rules.ts'
+
+// Positions checked with python-chess.
+const FOOLS_MATE =
+  'rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3'
+const BLACK_IN_CHECK =
+  'rnbqkbnr/ppppp1pp/8/5p1Q/4P3/8/PPPP1PPP/RNB1KBNR b KQkq - 1 2'
+const STALEMATE = '7k/5Q2/6K1/8/8/8/8/8 b - - 0 1'
+const BARE_KINGS = '8/8/4k3/8/8/4K3/8/8 w - - 0 1'
+const WHITE_PROMOTES = '8/4P3/8/8/8/8/k7/4K3 w - - 0 1'
+const BLACK_PROMOTES = '4k3/8/8/8/8/8/p7/4K3 b - - 0 1'
+const CASTLING = 'r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1'
+const EN_PASSANT =
+  'rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 3'
+
+function playAll(fen: string, sans: string[]): Move[] {
+  const chess = new Chess(fen)
+  return sans.map((san) => chess.move(san))
+}
+
+describe('isSquare', () => {
+  it('accepts board squares and refuses the off-board key', () => {
+    expect(isSquare('e4')).toBe(true)
+    expect(isSquare('a0')).toBe(false)
+    expect(isSquare('i9')).toBe(false)
+  })
+})
+
+describe('sideToMove', () => {
+  it('names the side to move as Chessground does', () => {
+    expect(sideToMove(new Chess())).toBe('white')
+    expect(sideToMove(new Chess(BLACK_IN_CHECK))).toBe('black')
+  })
+})
+
+describe('legalDestinations', () => {
+  it('lists every piece that can move from the start', () => {
+    const destinations = legalDestinations(new Chess())
+
+    expect(destinations.size).toBe(10)
+    expect(destinations.get('e2')).toEqual(['e3', 'e4'])
+    expect(destinations.get('g1')?.toSorted()).toEqual(['f3', 'h3'])
+    expect(destinations.has('e1')).toBe(false)
+  })
+
+  it('gives a promotion square once, not once per piece', () => {
+    expect(legalDestinations(new Chess(WHITE_PROMOTES)).get('e7')).toEqual([
+      'e8',
+    ])
+  })
+
+  it('includes castling and en passant', () => {
+    expect(legalDestinations(new Chess(CASTLING)).get('e1')?.toSorted()).toEqual(
+      ['c1', 'd1', 'd2', 'e2', 'f1', 'f2', 'g1'],
+    )
+    expect(legalDestinations(new Chess(EN_PASSANT)).get('e5')?.toSorted()).toEqual(
+      ['e6', 'f6'],
+    )
+  })
+
+  it('is empty after checkmate', () => {
+    expect(legalDestinations(new Chess(FOOLS_MATE)).size).toBe(0)
+  })
+})
+
+describe('isPromotion', () => {
+  it('spots a pawn reaching the last rank', () => {
+    const chess = new Chess(WHITE_PROMOTES)
+
+    expect(isPromotion(chess, 'e7', 'e8')).toBe(true)
+    expect(isPromotion(chess, 'e1', 'e2')).toBe(false)
+  })
+})
+
+describe('playMove', () => {
+  it('returns the move with its notation and the next position', () => {
+    const move = playMove(DEFAULT_POSITION, 'g1', 'f3')
+
+    expect(move?.san).toBe('Nf3')
+    expect(move?.after).toBe(
+      'rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R b KQkq - 1 1',
+    )
+  })
+
+  it('promotes to the piece asked for', () => {
+    expect(playMove(WHITE_PROMOTES, 'e7', 'e8', 'n')?.san).toBe('e8=N')
+  })
+
+  it('returns null for an illegal move', () => {
+    expect(playMove(DEFAULT_POSITION, 'e2', 'e5')).toBeNull()
+  })
+
+  it('returns null for a promotion without a piece', () => {
+    expect(playMove(WHITE_PROMOTES, 'e7', 'e8')).toBeNull()
+  })
+
+  it('removes the pawn taken en passant', () => {
+    expect(playMove(EN_PASSANT, 'e5', 'f6')?.after).toBe(
+      'rnbqkbnr/ppp1p1pp/5P2/3p4/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 3',
+    )
+  })
+})
+
+describe('promotionPickerSquares', () => {
+  it('stacks down from the top edge', () => {
+    expect(promotionPickerSquares('e8', 'white')).toEqual([
+      { piece: 'q', column: 4, row: 0 },
+      { piece: 'n', column: 4, row: 1 },
+      { piece: 'r', column: 4, row: 2 },
+      { piece: 'b', column: 4, row: 3 },
+    ])
+  })
+
+  it('stacks up from the bottom edge on a flipped board', () => {
+    expect(
+      promotionPickerSquares('e8', 'black').map(({ column, row }) => [
+        column,
+        row,
+      ]),
+    ).toEqual([
+      [3, 7],
+      [3, 6],
+      [3, 5],
+      [3, 4],
+    ])
+  })
+
+  it('places a black promotion at the bottom for White', () => {
+    expect(promotionPickerSquares('a1', 'white')[0]).toEqual({
+      piece: 'q',
+      column: 0,
+      row: 7,
+    })
+    expect(promotionPickerSquares('a1', 'black')[0]).toEqual({
+      piece: 'q',
+      column: 7,
+      row: 0,
+    })
+  })
+})
+
+describe('formatMoves', () => {
+  it('numbers moves from the start', () => {
+    const moves = playAll(DEFAULT_POSITION, ['e4', 'e5', 'Nf3'])
+
+    expect(formatMoves(moves)).toBe('1. e4 e5 2. Nf3')
+  })
+
+  it('numbers moves from a position with Black to move', () => {
+    const moves = playAll(
+      'r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3',
+      ['Nf6', 'O-O', 'Nxe4'],
+    )
+
+    expect(formatMoves(moves)).toBe('3... Nf6 4. O-O Nxe4')
+  })
+
+  it('is empty without moves', () => {
+    expect(formatMoves([])).toBe('')
+  })
+})
+
+describe('positionStatus', () => {
+  it.each([
+    [DEFAULT_POSITION, 'White to move.'],
+    [BLACK_IN_CHECK, 'Black to move, in check.'],
+    [FOOLS_MATE, 'Checkmate. Black wins.'],
+    [STALEMATE, 'Stalemate. The game is a draw.'],
+    [BARE_KINGS, 'Draw. Neither side has enough pieces to checkmate.'],
+    ['4k3/8/8/8/8/8/8/R3K3 w - - 100 80', 'Draw by the 50-move rule.'],
+    [BLACK_PROMOTES, 'Black to move.'],
+  ])('describes %s', (fen, status) => {
+    expect(positionStatus(fen)).toBe(status)
+  })
+})

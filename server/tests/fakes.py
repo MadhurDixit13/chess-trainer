@@ -3,6 +3,7 @@ import re
 import httpx2
 
 from chess_trainer.chesscom import client
+from chess_trainer.lichess import client as lichess_client
 
 JsonObject = dict[str, object]
 
@@ -137,3 +138,118 @@ class FakeChesscom:
 
     def client(self) -> httpx2.Client:
         return client.make_client(transport=httpx2.MockTransport(self.handle))
+
+
+def make_explorer_reply() -> JsonObject:
+    """Shaped like a real explorer reply for the start position. Numbers made up."""
+    return {
+        "white": 1000,
+        "draws": 100,
+        "black": 900,
+        "moves": [
+            {
+                "uci": "e2e4",
+                "san": "e4",
+                "averageRating": 1650,
+                "white": 520,
+                "draws": 40,
+                "black": 440,
+                "game": None,
+                "opening": {"eco": "B00", "name": "King's Pawn Game"},
+            },
+            {
+                "uci": "d2d4",
+                "san": "d4",
+                "averageRating": 1660,
+                "white": 480,
+                "draws": 60,
+                "black": 460,
+                "game": None,
+                "opening": None,
+            },
+        ],
+        "topGames": [],
+        "recentGames": [],
+        "opening": None,
+    }
+
+
+def make_tablebase_reply() -> JsonObject:
+    """Shaped like the real reply for 4k3/6KP/8/8/8/8/7p/8 w, trimmed to 2 moves."""
+    return {
+        "checkmate": False,
+        "stalemate": False,
+        "variant_win": False,
+        "variant_loss": False,
+        "insufficient_material": False,
+        "dtz": 1,
+        "precise_dtz": 1,
+        "dtm": 17,
+        "dtw": None,
+        "dtc": None,
+        "category": "win",
+        "moves": [
+            {
+                "uci": "h7h8q",
+                "san": "h8=Q+",
+                "zeroing": True,
+                "conversion": True,
+                "checkmate": False,
+                "stalemate": False,
+                "variant_win": False,
+                "variant_loss": False,
+                "insufficient_material": False,
+                "dtz": -2,
+                "precise_dtz": -2,
+                "dtm": -16,
+                "dtw": None,
+                "dtc": None,
+                "category": "loss",
+            },
+            {
+                "uci": "h7h8b",
+                "san": "h8=B",
+                "zeroing": True,
+                "conversion": True,
+                "checkmate": False,
+                "stalemate": False,
+                "variant_win": False,
+                "variant_loss": False,
+                "insufficient_material": False,
+                "dtz": 1,
+                "precise_dtz": 1,
+                "dtm": None,
+                "dtw": None,
+                "dtc": None,
+                "category": "win",
+            },
+        ],
+    }
+
+
+class FakeLichess:
+    """Answers explorer and tablebase requests, and records each request."""
+
+    def __init__(self) -> None:
+        self.replies: dict[str, object] = {
+            "explorer.lichess.org": make_explorer_reply(),
+            "tablebase.lichess.org": make_tablebase_reply(),
+        }
+        self.status_code = 200
+        self.unreachable = False
+        self.requests: list[httpx2.Request] = []
+
+    def handle(self, request: httpx2.Request) -> httpx2.Response:
+        self.requests.append(request)
+        if self.unreachable:
+            raise httpx2.ConnectError("Connection refused", request=request)
+        is_explorer = request.url.host == "explorer.lichess.org"
+        # The real explorer turns away a request without a token, in HTML.
+        if is_explorer and "Authorization" not in request.headers:
+            return httpx2.Response(401, text="<html>401 Authorization Required</html>")
+        if self.status_code != 200:
+            return httpx2.Response(self.status_code, text="Error")
+        return httpx2.Response(200, json=self.replies[request.url.host])
+
+    def client(self) -> httpx2.Client:
+        return lichess_client.make_client(transport=httpx2.MockTransport(self.handle))

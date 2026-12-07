@@ -28,14 +28,14 @@ This file is the issue tracker. The plan behind it is in [PLAN.md](PLAN.md).
 | CT-003 | Connect Chess.com: profile and ratings from my username | done |
 | CT-004 | Import all my Chess.com games | done |
 | CT-005 | Puzzle pipeline: Lichess puzzles into SQLite | done |
-| CT-006 | Opening names: chess-openings into SQLite | doing |
-| CT-007 | Cached Lichess explorer and tablebase clients | todo |
+| CT-006 | Opening names: chess-openings into SQLite | done |
+| CT-007 | Cached Lichess explorer and tablebase clients | doing |
 
 ### M1: Board, analysis, play
 
 | ID | Title | Status |
 |---|---|---|
-| CT-008 | Board component (Chessground + chess.js) | todo |
+| CT-008 | Board component (Chessground + chess.js) | doing |
 | CT-009 | Analysis board with live Stockfish | todo |
 | CT-010 | Play against Maia | todo |
 | CT-011 | Calibrate Maia's rating against my Chess.com rapid | todo |
@@ -154,13 +154,14 @@ an unusual move order. Pages that show games or boards add an endpoint for it.
 
 ### CT-007: Cached Lichess explorer and tablebase clients
 
-Create a free Lichess API token, kept in a git-ignored `.env`. Build small
-clients for the opening explorer (`lichess` database, filtered by rating band
-and speed) and the tablebase, and cache every answer in SQLite. Confirm the
-exact endpoints and parameter values on lichess.org/api first, because I
-couldn't read those docs during planning. Both APIs are free but rate-limited
-and have had outages, so the cache makes repeat lookups instant and keeps the
-app working when Lichess is down.
+Build small clients for the opening explorer (`explorer.lichess.org/lichess`,
+filtered by rating group and speed), which needs a free token kept in a
+git-ignored `.env`, and for the tablebase (`tablebase.lichess.org/standard`),
+which needs none. Save every answer in `data/lichess_cache.db`, and serve a
+saved answer when Lichess is down or has asked us to wait after a 429. Both
+APIs are free but rate-limited and have had outages, so the cache makes repeat
+lookups instant and keeps the app working without Lichess. `make lichess`
+checks both and the token.
 
 ### CT-008: Board component (Chessground + chess.js)
 
@@ -168,6 +169,8 @@ Wrap Chessground in a React component, with chess.js supplying legal moves:
 move dots, a promotion picker, flip, last-move highlight and arrows. Every page
 that shows a board uses this component, so it has to be solid before anything
 else in the UI.
+The Board page (`#/board`) tries it out, and CT-009 grows that page into the
+analysis board.
 
 ### CT-009: Analysis board with live Stockfish
 

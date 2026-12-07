@@ -24,6 +24,8 @@ brew install stockfish zstd
 make install   # server and web dependencies, plus Maia's weights
 make puzzles   # the first run downloads about 300 MB from Lichess
 make openings  # opening names, under 1 MB from GitHub
+cp .env.example .env   # then paste a free Lichess token into it
+make lichess   # checks the token, the opening explorer and the tablebase
 make dev       # then open http://localhost:5173
 ```
 
@@ -33,9 +35,12 @@ Enter your Chess.com username under Settings, then import your games.
 
 - Puzzles, games and evaluations: [Lichess open database](https://database.lichess.org/) (CC0)
 - Opening names: [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0)
+- Opening statistics and endgame tablebase: [Lichess API](https://lichess.org/api)
 - Engine: [Stockfish](https://stockfishchess.org/) (GPL-3)
 - Human-like bots: [Maia-3](https://github.com/CSSLab/maia3) (AGPL-3)
-- Board: [Chessground](https://github.com/lichess-org/chessground) (GPL-3)
+- Board: [Chessground](https://github.com/lichess-org/chessground) (GPL-3),
+  with Colin M.L. Burnett's pieces
+- Move rules in the browser: [chess.js](https://github.com/jhlywa/chess.js) (BSD-2)
 
 ## License
 

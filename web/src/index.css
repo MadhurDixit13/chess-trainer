@@ -171,3 +171,37 @@ button:disabled {
 .sync-progress progress {
   width: 240px;
 }
+
+.board-page {
+  display: grid;
+  grid-template-columns: minmax(0, 560px) minmax(220px, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+@media (max-width: 720px) {
+  .board-page {
+    grid-template-columns: 1fr;
+  }
+}
+
+.board-status {
+  margin-top: 0;
+  font-weight: 600;
+}
+
+.board-buttons,
+.fen-form {
+  display: flex;
+  gap: 8px;
+}
+
+.fen-form input {
+  flex: 1;
+  min-width: 0;
+}
+
+.move-list {
+  min-height: 3em;
+  font-variant-numeric: tabular-nums;
+}

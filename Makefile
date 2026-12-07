@@ -1,4 +1,4 @@
-.PHONY: install dev server web engines puzzles openings lint typecheck test check
+.PHONY: install dev server web engines lichess puzzles openings lint typecheck test check
 
 # Stockfish comes from Homebrew: brew install stockfish
 # The Maia model matches MAIA_MODEL in server/chess_trainer/engines.py.
@@ -20,6 +20,10 @@ web:
 
 engines:
 	cd server && uv run python -m scripts.check_engines
+
+# The opening explorer needs LICHESS_TOKEN in .env. See .env.example.
+lichess:
+	cd server && uv run python -m scripts.check_lichess
 
 # Needs zstd: brew install zstd
 puzzles:

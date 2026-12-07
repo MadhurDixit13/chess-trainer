@@ -185,6 +185,7 @@ Server: server/  (Python, FastAPI)                         localhost:8100
   Chess.com and Lichess clients (httpx2), with a cache
   py-fsrs for spaced repetition · Glicko-2 for my puzzle rating
   SQLite: data/app.db (my data, migrated) · puzzles.db, openings.db (rebuilt)
+          · lichess_cache.db (safe to delete)
 Scripts: server/scripts/  (run by hand: make engines, make puzzles, ...)
   puzzle CSV → puzzles.db · openings TSV → openings.db · structure miner
 Content: content/  (lessons as YAML, repertoires as PGN, in git)
@@ -215,7 +216,8 @@ Setup notes:
 - The system Python is 3.9, which is too old. The server uses Python 3.12 in a
   uv-managed environment.
 - Prerequisites: `brew install stockfish zstd`, uv and Node 24. Then
-  `make install`.
+  `make install`. The opening explorer needs a free Lichess token in `.env`
+  (see `.env.example`).
 
 Repo layout:
 
@@ -224,7 +226,7 @@ web/              React app
 server/           FastAPI app
 server/scripts/   engine check, data download and import scripts
 content/          lessons/*.yaml, repertoires/*.pgn
-data/             downloads, app.db, puzzles.db, openings.db (git-ignored)
+data/             downloads, databases and the Lichess cache (git-ignored)
 ```
 
 ## Milestones
@@ -253,9 +255,13 @@ Lessons come late because writing them takes the longest.
   codes come from its own book and often follow move order. They differ from
   ours on about a quarter of my games, as when 1. e4 d5 2. e5 e6 3. d4
   transposes into the French Advance.
-- **Lichess opening explorer:** needs a token, doesn't publish its rate limits,
-  and had an outage in February 2026. Cache every answer.
-- **Lichess tablebase:** covers only positions with 7 or fewer pieces.
+- **Lichess opening explorer:** lives at `explorer.lichess.org` (no longer
+  `.ovh`), needs a token, doesn't publish its rate limits, and had an outage in
+  February 2026. Cache every answer. After a 429, send nothing for a minute.
+- **Lichess tablebase:** covers only positions with 7 or fewer pieces. It
+  ignores the move counters, so a "win" with a high halfmove clock can still be
+  a 50-move draw. Each move's `category` is the opponent's result after it, so
+  the best move reads "loss".
 - **Maia ratings:** Lichess scale, not Chess.com. Calibrate before trusting the
   numbers.
 - **Data in git:** never commit `data/`. It holds files several gigabytes in
