@@ -1,0 +1,394 @@
+# Issues
+
+This file is the issue tracker. The plan behind it is in [PLAN.md](PLAN.md).
+
+## How to use this file
+
+- **Status** lives only in the tables below, so it can't disagree with itself.
+  Values: `todo`, `doing`, `done`, `blocked`, `dropped`.
+- **New issue:** take the next free ID, add a row to the right milestone's
+  table, and add a section under "Details" with 2–4 sentences on what and why.
+  Never reuse an ID.
+- **Working on an issue:**
+  1. Set its status to `doing`.
+  2. Branch as `ct-<number>-<short-description>`, for example
+     `ct-003-chesscom-connect`.
+  3. Set it to `done` once it's merged to `main`.
+- **Order:** milestone order is priority order. Within a milestone, go top to
+  bottom unless something is blocked.
+
+## Board
+
+### M0: Setup and data
+
+| ID | Title | Status |
+|---|---|---|
+| CT-001 | Project skeleton: web and server, one start command | done |
+| CT-002 | Install Stockfish 19 and Maia-3, prove both answer from Python | done |
+| CT-003 | Connect Chess.com: profile and ratings from my username | done |
+| CT-004 | Import all my Chess.com games | done |
+| CT-005 | Puzzle pipeline: Lichess puzzles into SQLite | done |
+| CT-006 | Opening names: chess-openings into SQLite | todo |
+| CT-007 | Cached Lichess explorer and tablebase clients | todo |
+
+### M1: Board, analysis, play
+
+| ID | Title | Status |
+|---|---|---|
+| CT-008 | Board component (Chessground + chess.js) | todo |
+| CT-009 | Analysis board with live Stockfish | todo |
+| CT-010 | Play against Maia | todo |
+| CT-011 | Calibrate Maia's rating against my Chess.com rapid | todo |
+| CT-012 | Play from any position | todo |
+
+### M2: Puzzles
+
+| ID | Title | Status |
+|---|---|---|
+| CT-013 | Rated puzzle trainer with my own puzzle rating | todo |
+| CT-014 | Themed puzzle practice | todo |
+| CT-015 | Calculation mode | todo |
+| CT-016 | Repetition sets (Woodpecker-style) | todo |
+| CT-017 | Timed puzzle sprint | todo |
+
+### M3: Review and mistake bank
+
+| ID | Title | Status |
+|---|---|---|
+| CT-018 | Game review with Stockfish | todo |
+| CT-019 | Think-first review mode | todo |
+| CT-020 | Mistake bank on spaced repetition | todo |
+| CT-021 | Weakness report | todo |
+
+### M4: Openings
+
+| ID | Title | Status |
+|---|---|---|
+| CT-022 | Repertoire storage as PGN | todo |
+| CT-023 | Repertoire builder with 1400–2000 stats | todo |
+| CT-024 | Opening drills on spaced repetition | todo |
+| CT-025 | Repertoire leak check on my games | todo |
+
+### M5: Endgames
+
+| ID | Title | Status |
+|---|---|---|
+| CT-026 | Endgame key positions list | todo |
+| CT-027 | Play out endgames against the tablebase | todo |
+| CT-028 | Endgame drills on spaced repetition | todo |
+
+### M6: Lessons
+
+| ID | Title | Status |
+|---|---|---|
+| CT-029 | Lesson format and validator | todo |
+| CT-030 | Lesson player | todo |
+| CT-031 | Gap check for pre-1400 basics | todo |
+| CT-032 | Pawn-structure example miner | todo |
+| CT-033 | Stage A lessons (1400–1600) | todo |
+| CT-034 | Stage B lessons (1600–1800) | todo |
+| CT-035 | Stage C lessons (1800–2000) | todo |
+| CT-036 | Model games: guess the move | todo |
+
+### M7: Daily loop and progress
+
+| ID | Title | Status |
+|---|---|---|
+| CT-037 | Today page | todo |
+| CT-038 | Progress dashboard | todo |
+
+## Details
+
+### CT-001: Project skeleton: web and server, one start command
+
+Create `web/` as a Vite + React + TypeScript app and `server/` as a FastAPI app
+on uv-managed Python 3.12. The system Python is 3.9, which is too old. Add one
+command that starts both, such as a `Makefile` target or `dev.sh`, and a health
+endpoint the web app calls on load. Every later feature plugs into these two
+halves, and one start command keeps daily use painless.
+
+### CT-002: Install Stockfish 19 and Maia-3, prove both answer from Python
+
+Install Stockfish with Homebrew and confirm it reports version 19. Install
+Maia-3 from a clone of CSSLab/maia3 into the server's environment and run
+`maia3-cache` to download the weights. Add a script that asks both engines for
+a move in the same position through python-chess's UCI support, with Maia at
+three ratings. This proves the engines work from Python before any UI depends
+on them.
+
+### CT-003: Connect Chess.com: profile and ratings from my username
+
+Add a Settings page where I enter my Chess.com username. The server then fetches
+my profile and `stats` from the PubAPI: current and best ratings per time
+control, my win/loss/draw record, and my highest and lowest puzzle ratings (the
+PubAPI has no current puzzle rating). Store them in SQLite. No login is needed
+because this data is public, and it gives the app my real starting point.
+
+### CT-004: Import all my Chess.com games
+
+Fetch `games/archives` and download every month's games into SQLite: PGN with
+clock times, time control, both ratings, result and opening. Send one request at
+a time and back off on HTTP 429. A re-sync skips any month fetched at least a
+day after it ended, since past months never change. Variants and voided games
+(such as double forfeits) are skipped, matching Chess.com's own record. My own
+games are the best training data in the app: review, the mistake bank, the leak
+check and the rating graph all read from this table.
+
+### CT-005: Puzzle pipeline: Lichess puzzles into SQLite
+
+Write a script that downloads `lichess_db_puzzle.csv.zst` into `data/`. It keeps
+puzzles rated 1000–2600 with Popularity ≥ 90 and NbPlays ≥ 2000 (about 1.08M of
+6.2M; the first guess of 80 and 500 kept 2.3M), and builds them into their own
+file, `data/puzzles.db`, with a table for looking up themes by rating. Filtering
+drops broken or disliked puzzles and keeps the database a sensible size. Every
+puzzle feature reads from this table.
+
+### CT-006: Opening names: chess-openings into SQLite
+
+Import the lichess-org/chess-openings TSV files into SQLite, keyed by position
+(the EPD field) rather than by move order. Like the puzzles, give it its own
+file under `data/`, rebuilt by a script. Any game or position can then show
+its opening name and ECO code. Keying by position names the opening correctly
+even when a game reaches it in an unusual move order.
+
+### CT-007: Cached Lichess explorer and tablebase clients
+
+Create a free Lichess API token, kept in a git-ignored `.env`. Build small
+clients for the opening explorer (`lichess` database, filtered by rating band
+and speed) and the tablebase, and cache every answer in SQLite. Confirm the
+exact endpoints and parameter values on lichess.org/api first, because I
+couldn't read those docs during planning. Both APIs are free but rate-limited
+and have had outages, so the cache makes repeat lookups instant and keeps the
+app working when Lichess is down.
+
+### CT-008: Board component (Chessground + chess.js)
+
+Wrap Chessground in a React component, with chess.js supplying legal moves:
+move dots, a promotion picker, flip, last-move highlight and arrows. Every page
+that shows a board uses this component, so it has to be solid before anything
+else in the UI.
+
+### CT-009: Analysis board with live Stockfish
+
+Build a page that loads a FEN or PGN and shows a move tree with side
+variations. It also shows an evaluation bar and Stockfish's top three lines,
+streamed from the server over a WebSocket while I explore. This is the main
+study tool and the base that game review builds on.
+
+### CT-010: Play against Maia
+
+Let me pick Maia's rating, my color and an optional clock, then play a full
+game. Save it to SQLite as PGN and offer review at the end. Pass Maia a random
+`--seed`: with its fixed default, every game repeats the same choices. Maia
+plays like a real person at its set rating, which makes it far better sparring
+than a weakened Stockfish.
+
+### CT-011: Calibrate Maia's rating against my Chess.com rapid
+
+Play about ten games against Maia at a few settings and record the results.
+Then pick a default rating that gives me roughly even games, and one about 100
+points stronger for training. Maia's ratings use the Lichess scale, which
+differs from Chess.com's, so the numbers can't be trusted without this. Keep
+the same weights afterwards, since `make install` can fetch newer ones.
+
+### CT-012: Play from any position
+
+From the analysis board or a lesson, start a game from the current position
+against Maia or Stockfish. Practicing a pawn structure or endgame against an
+opponent who plays like a human is how lessons stick.
+
+### CT-013: Rated puzzle trainer with my own puzzle rating
+
+Serve puzzles near my rating and update that rating with Glicko-2 after each
+one. Glicko-2 is the rating system Lichess uses; it also tracks how sure it is
+of a rating. Play the first move automatically, because the puzzle starts after
+the opponent's move, and accept any mating move in mate puzzles. Attempts live
+in `data/app.db` and refer to puzzles by id only, since `make puzzles` rebuilds
+`data/puzzles.db` from scratch. Daily tactics practice pays off the most
+between 1400 and 1800.
+
+### CT-014: Themed puzzle practice
+
+Let me pick one or more Lichess themes, such as fork, deflection or rook
+endgame, and practice only those. Later the weakness report suggests themes.
+Repeating one motif is the fastest way to stop missing it in games.
+
+### CT-015: Calculation mode
+
+Use the longest puzzles (themes `long` and `veryLong`). I enter the whole line
+before seeing any feedback, instead of being corrected move by move. Above
+about 1600 the hard part is calculating, not spotting the idea, and
+move-by-move feedback hides calculation errors.
+
+### CT-016: Repetition sets (Woodpecker-style)
+
+Build a fixed set of puzzles, solve it, then repeat the same set in cycles,
+each with less time. Repeating the same patterns turns them into instant
+recognition, which is the idea behind the Woodpecker method. Only the method is
+borrowed: the puzzles are Lichess's, and nothing comes from the book.
+
+### CT-017: Timed puzzle sprint
+
+Solve as many puzzles as possible in a few minutes, with difficulty rising as I
+go. It trains speed under time pressure and works as a warm-up.
+
+### CT-018: Game review with Stockfish
+
+For any saved or imported game, analyze each position with Stockfish at a
+fixed node count. Turn each centipawn score into a win chance with Lichess's
+formula, `win% = 50 + 50·(2/(1+e^(−0.00368208·cp)) − 1)`, and label each move
+an inaccuracy, mistake or blunder by how much it dropped that chance. List the
+biggest drops as key moments. Finding my real mistakes is what the whole
+training loop runs on.
+
+### CT-019: Think-first review mode
+
+Before the engine shows anything, I write my own notes at the key moments:
+what I was thinking and what I'd play now. Then I compare them with Stockfish.
+Reviewing with the engine first teaches very little; analyzing on my own first
+builds the skill I actually use in games.
+
+### CT-020: Mistake bank on spaced repetition
+
+Each mistake or blunder from my games becomes a "find the better move" card.
+FSRS (py-fsrs) schedules each card to come back just before I'd forget it. My
+own errors are the most relevant puzzles there are, because I've already shown
+I get them wrong.
+
+### CT-021: Weakness report
+
+Show four things from my imported games:
+
+- results by opening
+- mistakes by game phase
+- time trouble, from the PGN clock times
+- how often I leave pieces hanging
+
+This report is what the Today page uses to decide what to train, so training
+time goes to my actual leaks.
+
+### CT-022: Repertoire storage as PGN
+
+Store my repertoire as three PGN files with side variations: White, Black
+against 1.e4, and Black against 1.d4 and everything else. Show it as a tree,
+with import and export. PGN keeps the repertoire portable, so I can open it in
+Lichess studies or any chess program.
+
+### CT-023: Repertoire builder with 1400–2000 stats
+
+At any position, show what Lichess players rated 1400–2000 actually play in
+rapid and blitz: frequency and results, from the cached explorer, plus
+Stockfish's evaluation. One click adds a move to my repertoire. Preparing for
+the moves real opponents at my level play beats memorizing grandmaster
+theory they'll never reach.
+
+### CT-024: Opening drills on spaced repetition
+
+Each of my repertoire moves becomes an FSRS card. The app plays the opponent's
+replies, weighted by how often players at my level choose them. This is how
+Chessable and Chessreps work, and spaced repetition beats re-reading lines.
+
+### CT-025: Repertoire leak check on my games
+
+Compare my imported games with my repertoire. Show where I left my preparation,
+where the opponent surprised me, and my results in each line. This shows which
+lines actually cost me games, so prep time goes there.
+
+### CT-026: Endgame key positions list
+
+Write the Stage A–C endgame positions from PLAN.md as content: FEN, goal (win
+or draw, within N moves) and a one-line idea for each. Examples include the
+Lucena, Philidor, Vancura, opposition, triangulation, queen vs pawn, rook vs
+pawns, and bishop and knight mate. A small set of theory positions decides a
+surprising number of club games.
+
+### CT-027: Play out endgames against the tablebase
+
+From a key position, I play and the opponent answers with tablebase-perfect
+moves (7 or fewer pieces). I win if I reach the goal within the move limit.
+Knowing a position isn't the same as winning it against the best defense, and
+this tests the second.
+
+### CT-028: Endgame drills on spaced repetition
+
+Put each endgame position on an FSRS schedule so it comes back for another
+play-out before I forget the technique. Endgame technique fades quickly
+without review.
+
+### CT-029: Lesson format and validator
+
+Define lessons as YAML in `content/lessons/`. Step types:
+
+- explain: board, arrows and text
+- find-the-move: with feedback for common wrong moves
+- multiple choice
+- play-out: play from a position to reach a goal
+
+Add a script that checks every FEN is valid and every move is legal, using
+python-chess. Lessons stored as files are free and versioned in git, and the
+validator makes AI-drafted lessons safe to use.
+
+### CT-030: Lesson player
+
+Build the page that plays a lesson step by step and records completion. It
+renders all four step types from CT-029 using the shared board component.
+
+### CT-031: Gap check for pre-1400 basics
+
+Write a diagnostic of about 20 positions on the basics: basic mates, rule of
+the square, opposition, quick forks/pins/skewers, back-rank awareness and
+common traps. Anything I miss goes into the mistake bank. This finds holes in
+my foundation without making me sit through beginner content.
+
+### CT-032: Pawn-structure example miner
+
+Write a pipeline script that scans a sample of Lichess games between
+1800–2400 players and finds positions with a given structure: isolated queen's
+pawn, hanging pawns, Carlsbad and others. Save the best examples for lessons.
+Real examples come from the free data instead of being hand-picked.
+
+### CT-033: Stage A lessons (1400–1600)
+
+Write the Stage A lessons from PLAN.md. That's the blunder-check habit, the
+middlegame basics (outposts, weak squares, open files, when to trade) and the
+Stage A endgames. Draft them in Claude Code sessions and run the validator.
+This is where my games are lost today, so it comes first.
+
+### CT-034: Stage B lessons (1600–1800)
+
+Write the Stage B lessons: calculation method, the pawn structures from my own
+repertoire, prophylaxis, and the Stage B endgames. Tie the structure lessons to
+the openings I actually play.
+
+### CT-035: Stage C lessons (1800–2000)
+
+Write the Stage C lessons: static vs dynamic advantages, turning one advantage
+into another, defending worse positions, and the Stage C endgames. Leave this
+until Stage B feels solid, since my own games will show what Stage C needs
+most.
+
+### CT-036: Model games: guess the move
+
+Step through over-the-board games from Lichess broadcasts in my openings. I
+guess each move for my side and score my guesses against what was played and
+Stockfish's choice. Broadcasts are CC BY-SA 4.0, so credit the source on the
+page. Model games in my own openings show the plans that the move lists in my
+repertoire leave out.
+
+### CT-037: Today page
+
+Build the home page that assembles the day's training:
+
+- due FSRS cards (mistakes, openings, endgames)
+- puzzles at my rating
+- one game to review
+- one lesson
+
+Weight the mix by the weakness report. One page that says what to do now is
+what turns the features into a habit.
+
+### CT-038: Progress dashboard
+
+Chart my Chess.com rapid rating from imported rated games, my puzzle rating,
+and my mistakes per game over time. Seeing whether the training works keeps it honest
+and shows when to change the routine.

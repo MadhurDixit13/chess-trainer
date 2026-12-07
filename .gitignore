@@ -1,0 +1,35 @@
+# Downloaded datasets and the local databases (hundreds of MB)
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+
+# Secrets such as the Lichess API token. A template without values may be committed.
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+
+# Logs
+*.log
+
+# Personal Claude Code settings
+.claude/settings.local.json
+
+# OS and editor
+.DS_Store
+.vscode/
+.idea/

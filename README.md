@@ -1,0 +1,40 @@
+# chess-trainer
+
+A personal chess trainer that runs locally. It's built to take one player from
+1400 to 2000 Chess.com rapid using only free data and open-source engines:
+
+- Imports your Chess.com games and reviews them with Stockfish.
+- Turns your own mistakes into spaced-repetition cards.
+- Trains with Lichess puzzles, opening drills and endgames played against the
+  tablebase.
+- Lets you spar against Maia-3, a bot that plays like a human at a chosen
+  rating.
+
+Status: early build. It imports a Chess.com account's profile, ratings and
+games, and loads about a million Lichess puzzles. Training features come next.
+See [PLAN.md](PLAN.md) for the design, [ISSUES.md](ISSUES.md) for the work
+list and [AGENTS.md](AGENTS.md) for how to work on the code.
+
+## Run it
+
+You need macOS with Homebrew, [uv](https://docs.astral.sh/uv/) and Node 24.
+
+```bash
+brew install stockfish zstd
+make install   # server and web dependencies, plus Maia's weights
+make puzzles   # the first run downloads about 300 MB from Lichess
+make dev       # then open http://localhost:5173
+```
+
+Enter your Chess.com username under Settings, then import your games.
+
+## Credits
+
+- Puzzles, games, evaluations and opening names: [Lichess open database](https://database.lichess.org/) (CC0)
+- Engine: [Stockfish](https://stockfishchess.org/) (GPL-3)
+- Human-like bots: [Maia-3](https://github.com/CSSLab/maia3) (AGPL-3)
+- Board: [Chessground](https://github.com/lichess-org/chessground) (GPL-3)
+
+## License
+
+[AGPL-3.0](LICENSE)

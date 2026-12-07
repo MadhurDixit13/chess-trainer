@@ -1,0 +1,151 @@
+# Working in this repo
+
+A local web app that trains one player from 1400 to 2000 Chess.com rapid. The
+design is in [PLAN.md](PLAN.md) and the work list is in [ISSUES.md](ISSUES.md).
+This file covers how to work on the code: commands, layout, conventions, and
+traps we've already hit.
+
+## Commands
+
+Install the prerequisites first: `brew install stockfish zstd`, plus
+[uv](https://docs.astral.sh/uv/) and Node 24.
+
+| Command | What it does |
+|---|---|
+| `make install` | Installs server and web dependencies and downloads Maia's weights. |
+| `make dev` | Runs the server on :8100 and the web app on http://localhost:5173. Ctrl-C stops both. |
+| `make check` | Lint, type check and tests for both halves. Run it before calling work done. |
+| `make engines` | Asks Stockfish and Maia for a move, to prove both work. |
+| `make puzzles` | Downloads Lichess's puzzles on the first run, then rebuilds `data/puzzles.db`. |
+
+## Layout
+
+```
+server/chess_trainer/   FastAPI app
+  main.py               mounts every router under /api; runs migrations at startup
+  db.py                 data/app.db: connections and migrations
+  engines.py            starts Stockfish and Maia
+  chesscom/             Chess.com client, game import, storage, routes
+  puzzles/              builds data/puzzles.db
+server/scripts/         scripts run by hand: python -m scripts.<name>
+server/tests/           pytest; fakes.py holds the fake Chess.com
+web/src/
+  api.ts                every call to the server
+  pages/                one component per page
+  App.tsx               header and page switching
+data/                   git-ignored: app.db, puzzles.db, downloads
+```
+
+## Working on an issue
+
+- Follow the rules at the top of ISSUES.md for status and branch names.
+- Read the issue's section of PLAN.md and the code it touches before changing
+  anything.
+- When something in PLAN.md or ISSUES.md turns out to be wrong, fix the doc in
+  the same change.
+- A lesson that could bite again goes under Traps below. Prefer a test that
+  catches it, when one can.
+
+## Server conventions
+
+- **Python 3.12 through uv.** Add packages with `uv add`. Never use `pip` or
+  `uv pip install`: the next `uv sync` removes anything `pyproject.toml`
+  doesn't list. Discuss any new dependency before adding it.
+- **Ruff and strict mypy** cover everything under `server/`. Type every
+  function.
+- **Routes:** one `APIRouter` per feature, included under `/api`. Endpoints
+  are plain `def`. Database connections and HTTP clients arrive through
+  `Depends`, so tests can swap them.
+- **Errors:** raise `HTTPException` with a `detail` the user can read, since
+  the web app shows it as is. Wrap Chess.com calls in `chesscom_errors()`.
+- **`data/app.db` holds the user's own data.** Change its schema by appending
+  to `db.MIGRATIONS`. Never edit a migration that has already run, and use
+  migrations for data fixes too. Tables are `STRICT`. Times are Unix seconds
+  in `INTEGER` columns.
+- **Downloaded reference data** (puzzles, later openings) lives in its own
+  file under `data/`. A script rebuilds it from scratch, writes it as `.part`,
+  then renames it into place.
+- **External APIs:** one request at a time, retrying HTTP 429 with backoff
+  (`chesscom.client.get_json` does both). The User-Agent stays generic, with
+  no personal details.
+- **Chess correctness:** never trust a chess move or evaluation written by an
+  AI. Stockfish and the tablebase decide. Check every FEN and move with
+  python-chess.
+
+## Web conventions
+
+- Every server call goes through `request()` in `api.ts`, which turns
+  FastAPI's `detail` into the error message.
+- Pages are listed in `PAGES` in `App.tsx` and addressed by hash URLs such as
+  `#/settings`. There's no router library yet.
+- An effect that fetches data uses an `ignore` flag, so a reply that arrives
+  after the page closes doesn't update it.
+- Oxlint and `tsc` check the code. Vitest tests logic kept in plain `.ts`
+  files. There's no DOM testing library yet, so check UI changes in a browser.
+
+## Tests
+
+- **No network.** Tests reach Chess.com through the fake in `tests/fakes.py`,
+  built on httpx2's `MockTransport`. Its data has the shape of real responses
+  but made-up players.
+- **No real data.** The `api_client` fixture swaps in a temporary database.
+  Never write `with TestClient(app)`: that runs startup, which migrates the
+  real `data/app.db`.
+- Name a test after the behavior it checks, such as
+  `test_unknown_player_is_not_saved`.
+
+## Writing
+
+- Comments: short sentences, one idea each, plain words, no ticket numbers.
+  Delete a weak comment rather than shortening it. Keep any comment that
+  guards something the code doesn't show.
+- Names are spelled out: `pending_months`, not `pend`.
+- Keep lines under 88 characters. Ruff doesn't rewrap comments.
+- Commits and PRs carry no AI attribution lines. PR titles are short and
+  lowercase.
+
+## Traps
+
+- **`chess` must stay below 2.0.** Maia-3 depends on `python-chess`, whose
+  current release only allows `chess` 1.x. With `chess` 2 in
+  `pyproject.toml`, uv falls back to `python-chess` 1.2.0, which overwrites
+  the `chess` module with a 2020 copy. To check,
+  `uv run python -c "import chess; print(chess.__version__)"` should match
+  `uv.lock`.
+- **Port 8000 is often taken** by other local Docker stacks (so are 8001, 5432,
+  5433, 8025 and 9000-9001). This app uses 8100, set in both the `Makefile`
+  and `web/vite.config.ts`.
+- **Saving a server file runs migrations.** `make dev` reloads the server on
+  every save under `server/`, and startup migrates `data/app.db`. Don't delete
+  `app.db` while the server runs: migrations only run at startup, so requests
+  fail until the next reload.
+- **Maia ignores search limits.** Every `go` is one pass of its network.
+  `maia3-uci` picks moves at random with temperature 1.0 and a fixed seed of
+  42, so every new process makes the same choices. Pass a random `--seed` for
+  play. Maia's ratings are on the Lichess scale.
+- **Maia reads only downloaded weights** (`--local-files-only`). They come from
+  `make install`, and a missing model fails in `open_maia` with a hint.
+- **Chess.com's PubAPI:**
+  - Usernames come back lowercase.
+  - Stats give only the highest and lowest puzzle rating, not the current one.
+  - The archive list shows only months with games.
+  - A past month's `Last-Modified` changes even though its games don't. Decide
+    what to re-fetch with `games.is_month_complete`, not headers.
+  - Voided games (result `aborted`, such as a double forfeit) are skipped,
+    as are variants.
+  - Unrated games are stored with `rated = 0`, so filter them out of anything
+    about ratings.
+- **Lichess puzzle CSV:**
+  - Read it by header name, since Lichess adds columns (`DailyDate` arrived
+    unannounced).
+  - The FEN is the position before the opponent's move. Play `Moves[0]`
+    automatically; the solution starts at `Moves[1]`.
+  - In mate puzzles, accept any move that mates.
+- **SQLite with FastAPI:** a request's dependency and endpoint can run on
+  different threads, so connections use `check_same_thread=False`. Each
+  request has its own connection.
+- **`include_router` copies routes when it's called**, so define a router's
+  routes before including it.
+- **Strict mypy rejects reaching through a module's imports**, such as
+  `monkeypatch.setattr(client.time, ...)`. Patch by path instead:
+  `monkeypatch.setattr("time.sleep", ...)`.

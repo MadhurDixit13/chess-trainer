@@ -1,0 +1,38 @@
+[project]
+name = "chess-trainer-server"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    # Maia-3 needs python-chess, which only allows chess 1.x. With chess 2 here,
+    # uv picks an old python-chess that overwrites the chess module.
+    "chess>=1.11.2,<2",
+    "fastapi>=0.165.2",
+    "httpx2>=2.18.0",
+    "maia3",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+strict = true
+files = ["chess_trainer", "scripts", "tests"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.uv.sources]
+maia3 = { git = "https://github.com/CSSLab/maia3" }
