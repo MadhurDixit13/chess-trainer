@@ -28,7 +28,7 @@ This file is the issue tracker. The plan behind it is in [PLAN.md](PLAN.md).
 | CT-003 | Connect Chess.com: profile and ratings from my username | done |
 | CT-004 | Import all my Chess.com games | done |
 | CT-005 | Puzzle pipeline: Lichess puzzles into SQLite | done |
-| CT-006 | Opening names: chess-openings into SQLite | todo |
+| CT-006 | Opening names: chess-openings into SQLite | doing |
 | CT-007 | Cached Lichess explorer and tablebase clients | todo |
 
 ### M1: Board, analysis, play
@@ -145,11 +145,12 @@ puzzle feature reads from this table.
 
 ### CT-006: Opening names: chess-openings into SQLite
 
-Import the lichess-org/chess-openings TSV files into SQLite, keyed by position
-(the EPD field) rather than by move order. Like the puzzles, give it its own
-file under `data/`, rebuilt by a script. Any game or position can then show
-its opening name and ECO code. Keying by position names the opening correctly
-even when a game reaches it in an unusual move order.
+Import the lichess-org/chess-openings TSV files into `data/openings.db`, keyed
+by position (EPD) rather than by move order and rebuilt by `make openings`. The
+files on GitHub hold only the ECO code, name and moves, so the build replays
+each line with python-chess to get the position. `find_opening` names a game
+or position after its last named position, which also names a line reached in
+an unusual move order. Pages that show games or boards add an endpoint for it.
 
 ### CT-007: Cached Lichess explorer and tablebase clients
 
@@ -259,7 +260,8 @@ I get them wrong.
 
 Show four things from my imported games:
 
-- results by opening
+- results by opening, named by `find_opening` rather than Chess.com's ECO
+  code, which often follows move order
 - mistakes by game phase
 - time trouble, from the PGN clock times
 - how often I leave pieces hanging

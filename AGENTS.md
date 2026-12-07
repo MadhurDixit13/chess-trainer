@@ -17,6 +17,7 @@ Install the prerequisites first: `brew install stockfish zstd`, plus
 | `make check` | Lint, type check and tests for both halves. Run it before calling work done. |
 | `make engines` | Asks Stockfish and Maia for a move, to prove both work. |
 | `make puzzles` | Downloads Lichess's puzzles on the first run, then rebuilds `data/puzzles.db`. |
+| `make openings` | Downloads Lichess's opening names on the first run, then rebuilds `data/openings.db`. |
 
 ## Layout
 
@@ -27,13 +28,14 @@ server/chess_trainer/   FastAPI app
   engines.py            starts Stockfish and Maia
   chesscom/             Chess.com client, game import, storage, routes
   puzzles/              builds data/puzzles.db
+  openings/             builds data/openings.db; find_opening names a position
 server/scripts/         scripts run by hand: python -m scripts.<name>
 server/tests/           pytest; fakes.py holds the fake Chess.com
 web/src/
   api.ts                every call to the server
   pages/                one component per page
   App.tsx               header and page switching
-data/                   git-ignored: app.db, puzzles.db, downloads
+data/                   git-ignored: app.db, puzzles.db, openings.db, downloads
 ```
 
 ## Working on an issue
@@ -141,6 +143,17 @@ data/                   git-ignored: app.db, puzzles.db, downloads
   - The FEN is the position before the opponent's move. Play `Moves[0]`
     automatically; the solution starts at `Moves[1]`.
   - In mate puzzles, accept any move that mates.
+- **lichess-org/chess-openings:**
+  - The TSV files on GitHub have only `eco`, `name` and `pgn`. The `uci` and
+    `epd` columns its README lists exist only in the generated `dist/`, so the
+    build replays each line with python-chess.
+  - Build and lookup must write positions the same way, so both call
+    `position_key()`.
+  - Chess.com's `eco` comes from its own book and often follows move order.
+    Name openings with `find_opening` instead.
+- **httpx2 mock replies built with `content=`** are read when they're made, so
+  `num_bytes_downloaded` stays 0. Use `stream=httpx2.ByteStream(...)` to test
+  a streamed download.
 - **SQLite with FastAPI:** a request's dependency and endpoint can run on
   different threads, so connections use `check_same_thread=False`. Each
   request has its own connection.

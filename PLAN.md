@@ -139,7 +139,8 @@ Large downloads live in `data/`, which git ignores. Scripts in
 rated 1000–2600 with popularity ≥ 90 and at least 2,000 plays, since more plays
 mean a more settled rating. That builds `data/puzzles.db` (354 MB) in about 17
 seconds. The first guess, popularity ≥ 80 and 500 plays, kept 2.3M puzzles,
-more than anyone could solve.
+more than anyone could solve. `make openings` builds `data/openings.db`, 3,865
+named positions in 1 MB, in under a second.
 
 ## Engines and bots
 
@@ -183,9 +184,9 @@ Server: server/  (Python, FastAPI)                         localhost:8100
                └─► Maia-3 (UCI)
   Chess.com and Lichess clients (httpx2), with a cache
   py-fsrs for spaced repetition · Glicko-2 for my puzzle rating
-  SQLite: data/app.db (my data, migrated) · data/puzzles.db (rebuilt)
-Scripts: server/scripts/  (run by hand: make engines, make puzzles)
-  puzzle CSV → puzzles.db · openings TSV → SQLite · structure miner
+  SQLite: data/app.db (my data, migrated) · puzzles.db, openings.db (rebuilt)
+Scripts: server/scripts/  (run by hand: make engines, make puzzles, ...)
+  puzzle CSV → puzzles.db · openings TSV → openings.db · structure miner
 Content: content/  (lessons as YAML, repertoires as PGN, in git)
 ```
 
@@ -223,7 +224,7 @@ web/              React app
 server/           FastAPI app
 server/scripts/   engine check, data download and import scripts
 content/          lessons/*.yaml, repertoires/*.pgn
-data/             downloads, app.db and puzzles.db (git-ignored)
+data/             downloads, app.db, puzzles.db, openings.db (git-ignored)
 ```
 
 ## Milestones
@@ -248,6 +249,10 @@ Lessons come late because writing them takes the longest.
   Play `Moves[0]` automatically; the solution starts at `Moves[1]`. In mate
   puzzles, accept any move that mates. Read columns by header name: Lichess
   adds columns (`DailyDate` appeared without notice).
+- **Opening names:** name a game by position, not move order. Chess.com's ECO
+  codes come from its own book and often follow move order. They differ from
+  ours on about a quarter of my games, as when 1. e4 d5 2. e5 e6 3. d4
+  transposes into the French Advance.
 - **Lichess opening explorer:** needs a token, doesn't publish its rate limits,
   and had an outage in February 2026. Cache every answer.
 - **Lichess tablebase:** covers only positions with 7 or fewer pieces.

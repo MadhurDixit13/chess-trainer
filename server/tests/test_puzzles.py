@@ -4,7 +4,6 @@ import subprocess
 from collections.abc import Iterator
 from pathlib import Path
 
-import httpx2
 import pytest
 
 from chess_trainer.puzzles.build import (
@@ -13,7 +12,7 @@ from chess_trainer.puzzles.build import (
     build_puzzle_database,
     parse_row,
 )
-from scripts.import_puzzles import download, read_csv_rows
+from scripts.import_puzzles import read_csv_rows
 
 HEADER = (
     "PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,"
@@ -141,30 +140,3 @@ def test_read_csv_rows_streams_a_zstd_file(tmp_path: Path) -> None:
     rows = list(read_csv_rows(compressed))
 
     assert rows == [row]
-
-
-def test_download_writes_the_file_only_when_complete(tmp_path: Path) -> None:
-    path = tmp_path / "data" / "file.zst"
-    http_client = httpx2.Client(
-        transport=httpx2.MockTransport(
-            lambda request: httpx2.Response(200, content=b"puzzle bytes")
-        )
-    )
-
-    download(http_client, "https://example.com/file.zst", path)
-
-    assert path.read_bytes() == b"puzzle bytes"
-    assert not path.with_name("file.zst.part").exists()
-
-
-def test_a_failed_download_leaves_nothing_behind(tmp_path: Path) -> None:
-    path = tmp_path / "file.zst"
-    http_client = httpx2.Client(
-        transport=httpx2.MockTransport(lambda request: httpx2.Response(503))
-    )
-
-    with pytest.raises(httpx2.HTTPStatusError):
-        download(http_client, "https://example.com/file.zst", path)
-
-    assert not path.exists()
-    assert not path.with_name("file.zst.part").exists()

@@ -1,4 +1,4 @@
-.PHONY: install dev server web engines puzzles lint typecheck test check
+.PHONY: install dev server web engines puzzles openings lint typecheck test check
 
 # Stockfish comes from Homebrew: brew install stockfish
 # The Maia model matches MAIA_MODEL in server/chess_trainer/engines.py.
@@ -24,6 +24,9 @@ engines:
 # Needs zstd: brew install zstd
 puzzles:
 	cd server && uv run python -m scripts.import_puzzles
+
+openings:
+	cd server && uv run python -m scripts.import_openings
 
 lint:
 	cd server && uv run ruff check . && uv run ruff format --check .

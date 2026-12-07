@@ -23,31 +23,10 @@ from chess_trainer.puzzles.build import (
     build_puzzle_database,
     parse_row,
 )
+from scripts.download import download
 
 PUZZLE_URL = "https://database.lichess.org/lichess_db_puzzle.csv.zst"
 PUZZLE_FILE = DATA_DIR / "lichess_db_puzzle.csv.zst"
-
-
-def download(client: httpx2.Client, url: str, path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    partial = path.with_name(path.name + ".part")
-    try:
-        with client.stream("GET", url) as response:
-            response.raise_for_status()
-            size = int(response.headers.get("Content-Length", 0))
-            received = 0
-            with partial.open("wb") as file:
-                for chunk in response.iter_bytes(chunk_size=1 << 20):
-                    file.write(chunk)
-                    received += len(chunk)
-                    if size:
-                        print(f"\rDownloading puzzles: {received / size:.0%}", end="")
-        print()
-    except BaseException:
-        partial.unlink(missing_ok=True)
-        raise
-    # Only a complete download gets the real name.
-    partial.replace(path)
 
 
 def read_csv_rows(path: Path) -> Iterator[dict[str, str]]:
