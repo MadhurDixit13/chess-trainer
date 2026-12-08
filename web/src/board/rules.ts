@@ -80,15 +80,48 @@ export function promotionPickerSquares(
   }))
 }
 
-// Writes moves as "1. e4 e5 2. Nf3", numbered from the first move's position.
-export function formatMoves(moves: Move[]): string {
-  return moves
-    .map((move, index) => {
-      const moveNumber = move.before.split(' ')[5]
-      if (move.color === 'w') return `${moveNumber}. ${move.san}`
-      return index === 0 ? `${moveNumber}... ${move.san}` : move.san
-    })
-    .join(' ')
+// Plays a move written as UCI, such as e2e4 or e7e8q.
+export function playUci(fen: string, uci: string): Move | null {
+  const from = uci.slice(0, 2)
+  const to = uci.slice(2, 4)
+  const promotion = uci.slice(4)
+  if (!isSquare(from) || !isSquare(to)) return null
+  if (promotion !== '' && !isPromotionPiece(promotion)) return null
+  return playMove(fen, from, to, promotion === '' ? undefined : promotion)
+}
+
+function isPromotionPiece(letter: string): letter is PromotionPiece {
+  return (PROMOTION_PIECES as readonly string[]).includes(letter)
+}
+
+// Labels a move "12. Nf3" for White. A Black move gets "12... Nf6" only when
+// asked, as at the start of a line, and is plain "Nf6" otherwise.
+export function moveLabel(
+  fenBefore: string,
+  san: string,
+  numberBlack: boolean,
+): string {
+  const fields = fenBefore.split(' ')
+  const moveNumber = fields[5]
+  if (fields[1] === 'w') return `${moveNumber}. ${san}`
+  return numberBlack ? `${moveNumber}... ${san}` : san
+}
+
+// Labels a line of moves played from `fen`, such as an engine's best line.
+export function lineLabels(fen: string, sans: string[]): string[] {
+  const fields = fen.split(' ')
+  let whiteToMove = fields[1] === 'w'
+  let moveNumber = Number(fields[5])
+  return sans.map((san, index) => {
+    const label = whiteToMove
+      ? `${moveNumber}. ${san}`
+      : index === 0
+        ? `${moveNumber}... ${san}`
+        : san
+    if (!whiteToMove) moveNumber += 1
+    whiteToMove = !whiteToMove
+    return label
+  })
 }
 
 // A FEN holds no earlier positions, so this can't spot a threefold repetition.

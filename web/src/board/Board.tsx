@@ -19,7 +19,7 @@ import {
   sideToMove,
 } from './rules.ts'
 
-export type ArrowColor = 'green' | 'red' | 'blue' | 'yellow'
+export type ArrowColor = 'green' | 'red' | 'blue' | 'yellow' | 'paleBlue'
 
 export type Arrow = { from: Square; to: Square; color?: ArrowColor }
 

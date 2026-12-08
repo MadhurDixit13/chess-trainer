@@ -28,6 +28,7 @@ server/chess_trainer/   FastAPI app
   db.py                 data/app.db: connections and migrations
   engines.py            starts Stockfish and Maia
   settings.py           reads LICHESS_TOKEN from the environment or .env
+  analysis/             live Stockfish over a WebSocket; PGN into a move tree
   chesscom/             Chess.com client, game import, storage, routes
   puzzles/              builds data/puzzles.db
   openings/             builds data/openings.db; find_opening names a position
@@ -36,6 +37,7 @@ server/scripts/         scripts run by hand: python -m scripts.<name>
 server/tests/           pytest; fakes.py holds the fake Chess.com
 web/src/
   api.ts                every call to the server
+  analysis/             move tree, live engine hook, evaluation bar
   board/                Board component (Chessground) and chess.js helpers
   pages/                one component per page
   App.tsx               header and page switching
@@ -88,7 +90,9 @@ data/                   git-ignored: databases, the Lichess cache, downloads
 ## Web conventions
 
 - Every server call goes through `request()` in `api.ts`, which turns
-  FastAPI's `detail` into the error message.
+  FastAPI's `detail` into the error message. The one exception is live
+  analysis's WebSocket, which `analysis/useLiveAnalysis.ts` owns. Its message
+  types still live in `api.ts`.
 - Pages are listed in `PAGES` in `App.tsx` and addressed by hash URLs such as
   `#/settings`. There's no router library yet.
 - An effect that fetches data uses an `ignore` flag, so a reply that arrives
@@ -184,6 +188,18 @@ data/                   git-ignored: databases, the Lichess cache, downloads
     when the pieces differ.
   - It hides unused highlight squares instead of removing them. A browser
     check must count only squares whose `style.display` isn't `none`.
+- **PGN with variations:**
+  - chess.js's `loadPgn` keeps only the main line, so the server reads PGN
+    with python-chess.
+  - python-chess's `read_game` reads any text, even "hello", as a game with
+    no moves and no errors. Refuse a game with errors or without moves.
+- **python-chess's async engines:**
+  - `await engine.quit()` leaves the pipes open. Close `engine.transport` in
+    a `finally` that also runs when the task is cancelled, as on server
+    shutdown. Starlette's `TestClient` cancels the app when a test's
+    WebSocket closes, so a missed close shows up as "Event loop is closed".
+  - Bound scores arrive as `info["lowerbound"]` or `info["upperbound"]`,
+    keys its `InfoDict` type leaves out.
 - **zsh ties `path` to `PATH`.** A shell loop variable named `path` empties
   the command search path. Use another name, such as `file`.
 - **httpx2 mock replies built with `content=`** are read when they're made, so

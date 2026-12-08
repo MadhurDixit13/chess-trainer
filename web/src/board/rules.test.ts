@@ -1,11 +1,13 @@
-import { Chess, DEFAULT_POSITION, type Move } from 'chess.js'
+import { Chess, DEFAULT_POSITION } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import {
-  formatMoves,
   isPromotion,
   isSquare,
   legalDestinations,
+  lineLabels,
+  moveLabel,
   playMove,
+  playUci,
   positionStatus,
   promotionPickerSquares,
   sideToMove,
@@ -23,11 +25,6 @@ const BLACK_PROMOTES = '4k3/8/8/8/8/8/p7/4K3 b - - 0 1'
 const CASTLING = 'r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1'
 const EN_PASSANT =
   'rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 3'
-
-function playAll(fen: string, sans: string[]): Move[] {
-  const chess = new Chess(fen)
-  return sans.map((san) => chess.move(san))
-}
 
 describe('isSquare', () => {
   it('accepts board squares and refuses the off-board key', () => {
@@ -150,24 +147,53 @@ describe('promotionPickerSquares', () => {
   })
 })
 
-describe('formatMoves', () => {
-  it('numbers moves from the start', () => {
-    const moves = playAll(DEFAULT_POSITION, ['e4', 'e5', 'Nf3'])
-
-    expect(formatMoves(moves)).toBe('1. e4 e5 2. Nf3')
+describe('playUci', () => {
+  it('plays a move written as UCI', () => {
+    expect(playUci(DEFAULT_POSITION, 'g1f3')?.san).toBe('Nf3')
   })
 
-  it('numbers moves from a position with Black to move', () => {
-    const moves = playAll(
-      'r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3',
-      ['Nf6', 'O-O', 'Nxe4'],
-    )
+  it('reads the promotion letter', () => {
+    expect(playUci(WHITE_PROMOTES, 'e7e8n')?.san).toBe('e8=N')
+  })
 
-    expect(formatMoves(moves)).toBe('3... Nf6 4. O-O Nxe4')
+  it.each(['e2e5', 'e2', 'z9e4', 'e7e8k'])('refuses %s', (uci) => {
+    const fen = uci === 'e7e8k' ? WHITE_PROMOTES : DEFAULT_POSITION
+    expect(playUci(fen, uci)).toBeNull()
+  })
+})
+
+describe('moveLabel', () => {
+  it('numbers White moves', () => {
+    expect(moveLabel(DEFAULT_POSITION, 'e4', false)).toBe('1. e4')
+  })
+
+  it('numbers a Black move only when asked', () => {
+    expect(moveLabel(BLACK_IN_CHECK, 'g6', true)).toBe('2... g6')
+    expect(moveLabel(BLACK_IN_CHECK, 'g6', false)).toBe('g6')
+  })
+})
+
+describe('lineLabels', () => {
+  it('numbers a line from the start', () => {
+    expect(lineLabels(DEFAULT_POSITION, ['e4', 'e5', 'Nf3'])).toEqual([
+      '1. e4',
+      'e5',
+      '2. Nf3',
+    ])
+  })
+
+  it('numbers a line that starts with Black', () => {
+    const afterBb5 =
+      'r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3'
+    expect(lineLabels(afterBb5, ['Nf6', 'O-O', 'Nxe4'])).toEqual([
+      '3... Nf6',
+      '4. O-O',
+      'Nxe4',
+    ])
   })
 
   it('is empty without moves', () => {
-    expect(formatMoves([])).toBe('')
+    expect(lineLabels(DEFAULT_POSITION, [])).toEqual([])
   })
 })
 

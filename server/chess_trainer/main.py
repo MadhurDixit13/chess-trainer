@@ -6,6 +6,7 @@ from fastapi import APIRouter, FastAPI
 from pydantic import BaseModel
 
 from chess_trainer import db
+from chess_trainer.analysis.routes import router as analysis_router
 from chess_trainer.chesscom.routes import router as chesscom_router
 
 
@@ -32,6 +33,7 @@ def health() -> Health:
     return Health(status="ok")
 
 
+api.include_router(analysis_router)
 api.include_router(chesscom_router)
 
 # include_router copies the routes that exist now, so it must come after them.

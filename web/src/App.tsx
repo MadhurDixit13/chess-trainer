@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { fetchHealth } from './api.ts'
-import { BoardPage } from './pages/BoardPage.tsx'
+import { AnalysisPage } from './pages/AnalysisPage.tsx'
 import { HomePage } from './pages/HomePage.tsx'
 import { SettingsPage } from './pages/SettingsPage.tsx'
 
 // Pages live after the # in the URL, such as #/settings, so no router is needed.
 const PAGES = [
   { hash: '#/', label: 'Home', Page: HomePage },
-  { hash: '#/board', label: 'Board', Page: BoardPage },
+  { hash: '#/analysis', label: 'Analysis', Page: AnalysisPage },
   { hash: '#/settings', label: 'Settings', Page: SettingsPage },
 ]
 

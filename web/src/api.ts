@@ -107,3 +107,53 @@ export async function syncGames(
   onProgress({ done: months.length, total: months.length })
   return added
 }
+
+export type PgnMove = {
+  // The index in PgnGame.moves of the move this one follows. Null for a first
+  // move. A parent always comes before its children.
+  parent: number | null
+  uci: string
+  san: string
+}
+
+export type PgnGame = { start_fen: string; moves: PgnMove[] }
+
+export function parsePgn(pgn: string): Promise<PgnGame> {
+  return request('/api/analysis/pgn', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pgn }),
+  })
+}
+
+// Live analysis talks over a WebSocket instead of request(). The messages
+// below match server/chess_trainer/analysis/live.py.
+
+// From White's side. Exactly one of the two is set.
+export type Score = { centipawns: number | null; mate: number | null }
+
+export type EngineLine = {
+  rank: number
+  depth: number
+  score: Score
+  moves: { uci: string; san: string }[]
+}
+
+export type AnalysisUpdate = {
+  type: 'analysis'
+  id: number
+  depth: number
+  lines: EngineLine[]
+  done: boolean
+}
+
+export type AnalysisError = { type: 'error'; id: number | null; detail: string }
+
+export type AnalysisRequest =
+  | { type: 'analyse'; id: number; fen: string; moves: string[] }
+  | { type: 'stop' }
+
+export function liveAnalysisUrl(): string {
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+  return `${protocol}//${window.location.host}/api/analysis/live`
+}
