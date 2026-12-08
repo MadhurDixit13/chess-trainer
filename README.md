@@ -11,7 +11,8 @@ A personal chess trainer that runs locally. It's built to take one player from
   rating.
 
 Status: early build. It imports a Chess.com account's profile, ratings and
-games, and loads about a million Lichess puzzles. Training features come next.
+games, loads about a million Lichess puzzles, and has an analysis board with
+live Stockfish. Training features come next.
 See [PLAN.md](PLAN.md) for the design, [ISSUES.md](ISSUES.md) for the work
 list and [AGENTS.md](AGENTS.md) for how to work on the code.
 

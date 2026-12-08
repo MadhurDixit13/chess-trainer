@@ -177,7 +177,8 @@ About Maia-3:
 ```
 Browser: web/  (React + TypeScript, built with Vite)       localhost:5173
   Chessground board · chess.js rules
-  Pages: Today · Puzzles · Play · Review · Openings · Endgames · Lessons · Settings
+  Pages: Today · Analysis · Puzzles · Play · Review · Openings · Endgames · Lessons
+         · Settings
         │  HTTP + WebSocket
 Server: server/  (Python, FastAPI)                         localhost:8100
   python-chess ──► Stockfish 19 (native, all cores)
@@ -196,8 +197,12 @@ Why these choices:
 - **Python server.** It's my strongest language. python-chess is excellent, and
   Maia-3 is a Python package.
 - **Native Stockfish on the server, not WebAssembly in the browser.** Since it
-  runs locally, it gets full strength on all 10 cores.
+  runs locally, it gets full strength on all cores but one, which stays free
+  for the browser and server.
   - Cost: the live evaluation has to stream over a WebSocket.
+  - Live analysis of one position stops at depth 30 or after 30 seconds, so an
+    idle page doesn't keep the cores busy. Depth 20 takes about 2 seconds with
+    three lines on this laptop, and depth 30 about 23.
   - Fallback: the `stockfish` npm package (WebAssembly in the browser) is
     simpler but weaker.
 - **React + TypeScript.** Chessground and chess.js are TypeScript and
@@ -208,8 +213,8 @@ Why these choices:
   decides when each card comes back.
 
 The web dev server forwards `/api` to FastAPI, so the browser sees one origin
-and needs no cross-origin (CORS) setup. The WebSocket for live analysis will
-go through the same forwarding.
+and needs no cross-origin (CORS) setup. The WebSocket for live analysis goes
+through the same forwarding.
 
 Setup notes:
 

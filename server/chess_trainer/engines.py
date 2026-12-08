@@ -11,13 +11,23 @@ class EngineNotFoundError(RuntimeError):
     pass
 
 
-def open_stockfish() -> chess.engine.SimpleEngine:
+def stockfish_path() -> str:
     path = shutil.which("stockfish")
     if path is None:
         raise EngineNotFoundError(
             "Stockfish is not on PATH. Install it with: brew install stockfish"
         )
-    return chess.engine.SimpleEngine.popen_uci(path)
+    return path
+
+
+def open_stockfish() -> chess.engine.SimpleEngine:
+    return chess.engine.SimpleEngine.popen_uci(stockfish_path())
+
+
+async def open_stockfish_async() -> chess.engine.UciProtocol:
+    """Starts Stockfish for code that runs on the event loop, like a WebSocket."""
+    _, engine = await chess.engine.popen_uci(stockfish_path())
+    return engine
 
 
 def open_maia(model: str = MAIA_MODEL) -> chess.engine.SimpleEngine:

@@ -172,17 +172,43 @@ button:disabled {
   width: 240px;
 }
 
-.board-page {
+.analysis-page {
   display: grid;
-  grid-template-columns: minmax(0, 560px) minmax(220px, 1fr);
+  grid-template-columns: minmax(0, 580px) minmax(260px, 1fr);
   gap: 24px;
   align-items: start;
 }
 
-@media (max-width: 720px) {
-  .board-page {
+@media (max-width: 760px) {
+  .analysis-page {
     grid-template-columns: 1fr;
   }
+}
+
+.analysis-board {
+  display: flex;
+  gap: 8px;
+}
+
+.eval-bar {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 20px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #403d39;
+}
+
+/* White's share sits on White's side: the bottom, or the top when flipped. */
+.eval-bar-fill {
+  margin-top: auto;
+  background: #f2f1ee;
+  transition: flex-basis 0.3s;
+}
+
+.eval-bar.flipped .eval-bar-fill {
+  margin-top: 0;
+  margin-bottom: auto;
 }
 
 .board-status {
@@ -190,18 +216,99 @@ button:disabled {
   font-weight: 600;
 }
 
-.board-buttons,
-.fen-form {
-  display: flex;
-  gap: 8px;
+.eval-label {
+  margin-right: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
-.fen-form input {
-  flex: 1;
-  min-width: 0;
+.board-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.engine-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  font-weight: 600;
+}
+
+.engine-lines {
+  margin: 8px 0 16px;
+  font-size: 14px;
+}
+
+.engine-depth {
+  margin: 0 0 4px;
+}
+
+.engine-line {
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.engine-score {
+  display: inline-block;
+  min-width: 52px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Moves read as text, but each one is a button. */
+.line-move,
+.tree-move {
+  padding: 0 3px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--text);
+}
+
+.line-move:hover,
+.tree-move:hover {
+  background: var(--surface);
 }
 
 .move-list {
-  min-height: 3em;
-  font-variant-numeric: tabular-nums;
+  /* The list scrolls itself to the current move, measuring from here. */
+  position: relative;
+  max-height: 240px;
+  overflow-y: auto;
+  margin: 16px 0 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  line-height: 1.8;
+}
+
+.tree-move.in-variation,
+.variation-bracket {
+  color: var(--muted);
+}
+
+.tree-move.current {
+  background: var(--accent);
+  color: #fff;
+}
+
+.load-form {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.load-form textarea {
+  flex: 1;
+  min-width: 0;
+  font: 13px/1.4 ui-monospace, monospace;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
 }

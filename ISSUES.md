@@ -29,14 +29,14 @@ This file is the issue tracker. The plan behind it is in [PLAN.md](PLAN.md).
 | CT-004 | Import all my Chess.com games | done |
 | CT-005 | Puzzle pipeline: Lichess puzzles into SQLite | done |
 | CT-006 | Opening names: chess-openings into SQLite | done |
-| CT-007 | Cached Lichess explorer and tablebase clients | doing |
+| CT-007 | Cached Lichess explorer and tablebase clients | done |
 
 ### M1: Board, analysis, play
 
 | ID | Title | Status |
 |---|---|---|
-| CT-008 | Board component (Chessground + chess.js) | doing |
-| CT-009 | Analysis board with live Stockfish | todo |
+| CT-008 | Board component (Chessground + chess.js) | done |
+| CT-009 | Analysis board with live Stockfish | doing |
 | CT-010 | Play against Maia | todo |
 | CT-011 | Calibrate Maia's rating against my Chess.com rapid | todo |
 | CT-012 | Play from any position | todo |
@@ -177,7 +177,8 @@ analysis board.
 Build a page that loads a FEN or PGN and shows a move tree with side
 variations. It also shows an evaluation bar and Stockfish's top three lines,
 streamed from the server over a WebSocket while I explore. This is the main
-study tool and the base that game review builds on.
+study tool and the base that game review builds on. python-chess reads pasted
+PGN on the server, because chess.js keeps only the main line.
 
 ### CT-010: Play against Maia
 
