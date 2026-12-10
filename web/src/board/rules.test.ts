@@ -1,6 +1,7 @@
 import { Chess, DEFAULT_POSITION } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import {
+  castlingDestination,
   isPromotion,
   isSquare,
   legalDestinations,
@@ -57,9 +58,9 @@ describe('legalDestinations', () => {
     ])
   })
 
-  it('includes castling and en passant', () => {
+  it('includes castling, onto the rook too, and en passant', () => {
     expect(legalDestinations(new Chess(CASTLING)).get('e1')?.toSorted()).toEqual(
-      ['c1', 'd1', 'd2', 'e2', 'f1', 'f2', 'g1'],
+      ['a1', 'c1', 'd1', 'd2', 'e2', 'f1', 'f2', 'g1', 'h1'],
     )
     expect(legalDestinations(new Chess(EN_PASSANT)).get('e5')?.toSorted()).toEqual(
       ['e6', 'f6'],
@@ -68,6 +69,43 @@ describe('legalDestinations', () => {
 
   it('is empty after checkmate', () => {
     expect(legalDestinations(new Chess(FOOLS_MATE)).size).toBe(0)
+  })
+
+  it("leaves out the rook's square when the king can't castle", () => {
+    const noRights = CASTLING.replace('KQkq', '-')
+
+    expect(legalDestinations(new Chess(noRights)).get('e1')).not.toContain('h1')
+  })
+})
+
+describe('castlingDestination', () => {
+  it('turns the king dropped on its rook into castling', () => {
+    const chess = new Chess(CASTLING)
+
+    expect(castlingDestination(chess, 'e1', 'h1')).toBe('g1')
+    expect(castlingDestination(chess, 'e1', 'a1')).toBe('c1')
+    expect(playMove(CASTLING, 'e1', castlingDestination(chess, 'e1', 'h1'))?.san)
+      .toBe('O-O')
+  })
+
+  it('works for Black', () => {
+    const blackToMove = new Chess(CASTLING.replace(' w ', ' b '))
+
+    expect(castlingDestination(blackToMove, 'e8', 'h8')).toBe('g8')
+    expect(castlingDestination(blackToMove, 'e8', 'a8')).toBe('c8')
+  })
+
+  it('leaves other moves alone', () => {
+    const chess = new Chess(CASTLING)
+
+    expect(castlingDestination(chess, 'e1', 'f1')).toBe('f1')
+    expect(castlingDestination(chess, 'h1', 'h8')).toBe('h8')
+  })
+
+  it("leaves the rook's square alone when castling isn't allowed", () => {
+    const noRights = new Chess(CASTLING.replace('KQkq', '-'))
+
+    expect(castlingDestination(noRights, 'e1', 'h1')).toBe('h1')
   })
 })
 

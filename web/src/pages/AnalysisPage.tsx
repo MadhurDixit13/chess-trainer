@@ -1,11 +1,11 @@
 import type { Color } from '@lichess-org/chessground/types'
 import { Chess, DEFAULT_POSITION, type Move, validateFen } from 'chess.js'
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
-import { type AnalysisUpdate, parsePgn } from '../api.ts'
+import { type AnalysisUpdate, fetchBotGame, parsePgn } from '../api.ts'
 import { EngineLines } from '../analysis/EngineLines.tsx'
 import { EvalBar } from '../analysis/EvalBar.tsx'
 import { MoveList } from '../analysis/MoveList.tsx'
-import { formatScore, whiteWinChance } from '../analysis/score.ts'
+import { barLabel, formatScore, whiteWinChance } from '../analysis/score.ts'
 import {
   addMove,
   createTree,
@@ -22,27 +22,35 @@ import { useLiveAnalysis } from '../analysis/useLiveAnalysis.ts'
 import { type Arrow, Board } from '../board/Board.tsx'
 import { isSquare, playUci, positionStatus } from '../board/rules.ts'
 import { messageOf } from '../format.ts'
+import { hashParam, useLocationHash } from '../location.ts'
 
-type Evaluation = { whiteChance: number; label: string }
+// `barLabel` is the shorter text written on the evaluation bar.
+type Evaluation = { whiteChance: number; label: string; barLabel: string }
+
+function fixedEvaluation(whiteChance: number, label: string): Evaluation {
+  return { whiteChance, label, barLabel: label }
+}
 
 // A finished game has a result. Otherwise the best line decides, if there is one.
 function evaluate(fen: string, analysis: AnalysisUpdate | null): Evaluation {
   const chess = new Chess(fen)
   if (chess.isCheckmate()) {
-    return chess.turn() === 'w'
-      ? { whiteChance: 0, label: '0-1' }
-      : { whiteChance: 1, label: '1-0' }
+    return chess.turn() === 'w' ? fixedEvaluation(0, '0-1') : fixedEvaluation(1, '1-0')
   }
   if (
     chess.isStalemate() ||
     chess.isInsufficientMaterial() ||
     chess.isDrawByFiftyMoves()
   ) {
-    return { whiteChance: 0.5, label: '½-½' }
+    return fixedEvaluation(0.5, '½-½')
   }
   const best = analysis?.lines[0]
-  if (!best) return { whiteChance: 0.5, label: '…' }
-  return { whiteChance: whiteWinChance(best.score), label: formatScore(best.score) }
+  if (!best) return fixedEvaluation(0.5, '…')
+  return {
+    whiteChance: whiteWinChance(best.score),
+    label: formatScore(best.score),
+    barLabel: barLabel(best.score),
+  }
 }
 
 // The first move of each line, brightest for the best.
@@ -72,6 +80,28 @@ export function AnalysisPage() {
   const [loadText, setLoadText] = useState('')
   const [loadError, setLoadError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  // A game saved by the Play page, as in #/analysis?game=12.
+  const gameParam = hashParam(useLocationHash(), 'game')
+
+  useEffect(() => {
+    if (gameParam === null || !/^\d+$/.test(gameParam)) return
+    let ignore = false
+    fetchBotGame(Number(gameParam))
+      .then(async (game) => {
+        const parsed = await parsePgn(game.pgn)
+        if (ignore) return
+        setTree(treeFromPgn(parsed))
+        setCurrentId(ROOT)
+        setOrientation(game.color)
+        setLoadError(null)
+      })
+      .catch((caught: unknown) => {
+        if (!ignore) setLoadError(messageOf(caught))
+      })
+    return () => {
+      ignore = true
+    }
+  }, [gameParam])
 
   const node = tree[currentId]
   const moves = useMemo(() => uciMoves(tree, currentId), [tree, currentId])
@@ -158,6 +188,7 @@ export function AnalysisPage() {
           <EvalBar
             whiteChance={evaluation.whiteChance}
             label={evaluation.label}
+            barLabel={evaluation.barLabel}
             orientation={orientation}
           />
         )}

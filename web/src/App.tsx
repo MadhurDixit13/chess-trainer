@@ -1,25 +1,17 @@
 import { useEffect, useState } from 'react'
 import { fetchHealth } from './api.ts'
+import { hashPath, useLocationHash } from './location.ts'
 import { AnalysisPage } from './pages/AnalysisPage.tsx'
 import { HomePage } from './pages/HomePage.tsx'
+import { PlayPage } from './pages/PlayPage.tsx'
 import { SettingsPage } from './pages/SettingsPage.tsx'
 
-// Pages live after the # in the URL, such as #/settings, so no router is needed.
 const PAGES = [
   { hash: '#/', label: 'Home', Page: HomePage },
   { hash: '#/analysis', label: 'Analysis', Page: AnalysisPage },
+  { hash: '#/play', label: 'Play', Page: PlayPage },
   { hash: '#/settings', label: 'Settings', Page: SettingsPage },
 ]
-
-function useLocationHash(): string {
-  const [hash, setHash] = useState(window.location.hash)
-  useEffect(() => {
-    const update = () => setHash(window.location.hash)
-    window.addEventListener('hashchange', update)
-    return () => window.removeEventListener('hashchange', update)
-  }, [])
-  return hash
-}
 
 type ServerStatus = 'checking' | 'up' | 'down'
 
@@ -55,8 +47,8 @@ function ServerStatusLine() {
 }
 
 function App() {
-  const hash = useLocationHash()
-  const current = PAGES.find((page) => page.hash === hash) ?? PAGES[0]
+  const path = hashPath(useLocationHash())
+  const current = PAGES.find((page) => page.hash === path) ?? PAGES[0]
 
   return (
     <>

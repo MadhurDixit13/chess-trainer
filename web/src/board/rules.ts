@@ -24,16 +24,35 @@ export function sideToMove(chess: Chess): Color {
   return chess.turn() === 'w' ? 'white' : 'black'
 }
 
-// Maps each piece that can move to the squares it can reach.
+// The square of the rook a castling move uses. Null for any other move.
+function castlingRookSquare(move: Move): Square | null {
+  if (!move.isKingsideCastle() && !move.isQueensideCastle()) return null
+  const square = (move.isKingsideCastle() ? 'h' : 'a') + move.from[1]
+  return isSquare(square) ? square : null
+}
+
+// Maps each piece that can move to the squares it can reach. A king that can
+// castle also lists its rook's square, since dropping it there castles too.
 export function legalDestinations(chess: Chess): Dests {
   const destinations: Dests = new Map()
   for (const move of chess.moves({ verbose: true })) {
     const targets = destinations.get(move.from) ?? []
-    // A promotion is four moves to the same square.
-    if (!targets.includes(move.to)) targets.push(move.to)
+    for (const square of [move.to, castlingRookSquare(move)]) {
+      // A promotion is four moves to the same square.
+      if (square !== null && !targets.includes(square)) targets.push(square)
+    }
     destinations.set(move.from, targets)
   }
   return destinations
+}
+
+// chess.js castles only by moving the king two squares. This turns the king
+// dropped on its own rook into that move, and leaves any other move alone.
+export function castlingDestination(chess: Chess, from: Square, to: Square): Square {
+  const castle = chess
+    .moves({ square: from, verbose: true })
+    .find((move) => castlingRookSquare(move) === to)
+  return castle?.to ?? to
 }
 
 export function isPromotion(chess: Chess, from: Square, to: Square): boolean {

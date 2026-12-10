@@ -36,8 +36,8 @@ This file is the issue tracker. The plan behind it is in [PLAN.md](PLAN.md).
 | ID | Title | Status |
 |---|---|---|
 | CT-008 | Board component (Chessground + chess.js) | done |
-| CT-009 | Analysis board with live Stockfish | doing |
-| CT-010 | Play against Maia | todo |
+| CT-009 | Analysis board with live Stockfish | done |
+| CT-010 | Play against Maia | doing |
 | CT-011 | Calibrate Maia's rating against my Chess.com rapid | todo |
 | CT-012 | Play from any position | todo |
 
@@ -183,10 +183,11 @@ PGN on the server, because chess.js keeps only the main line.
 ### CT-010: Play against Maia
 
 Let me pick Maia's rating, my color and an optional clock, then play a full
-game. Save it to SQLite as PGN and offer review at the end. Pass Maia a random
-`--seed`: with its fixed default, every game repeats the same choices. Maia
-plays like a real person at its set rating, which makes it far better sparring
-than a weakened Stockfish.
+game. The server keeps the game in SQLite as PGN after every move, so a reload
+resumes it, and the end offers it on the analysis board until review exists.
+Pass Maia a random `--seed`: with its fixed default, every game repeats the
+same choices. Maia plays like a real person at its set rating, which makes it
+far better sparring than a weakened Stockfish.
 
 ### CT-011: Calibrate Maia's rating against my Chess.com rapid
 
