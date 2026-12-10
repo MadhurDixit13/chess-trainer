@@ -1,16 +1,8 @@
-import { type MoveTree, treeFromPgn } from '../analysis/tree.ts'
+import { type MoveTree, treeFromMainLine } from '../analysis/tree.ts'
 import type { BotGame } from '../api.ts'
 
-// A game has no variations, so each move follows the one before it.
 export function treeFromBotGame(game: BotGame): MoveTree {
-  return treeFromPgn({
-    start_fen: game.start_fen,
-    moves: game.moves.map((move, index) => ({
-      parent: index === 0 ? null : index - 1,
-      uci: move.uci,
-      san: move.san,
-    })),
-  })
+  return treeFromMainLine(game.start_fen, game.moves)
 }
 
 function toMove(fen: string): 'w' | 'b' {

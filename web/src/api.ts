@@ -217,10 +217,6 @@ export function fetchCurrentBotGame(): Promise<BotGame | null> {
   return request('/api/play/games/current')
 }
 
-export function fetchBotGame(id: number): Promise<BotGame> {
-  return request(`/api/play/games/${id}`)
-}
-
 export function startBotGame(settings: BotGameSettings): Promise<BotGame> {
   return request('/api/play/games', {
     method: 'POST',
@@ -256,4 +252,114 @@ export function endBotGame(
 // Only before my first move. The game is deleted, not scored.
 export function abortBotGame(id: number): Promise<void> {
   return request(`/api/play/games/${id}`, { method: 'DELETE' })
+}
+
+// Game review. The server's worker reviews queued games one at a time, and the
+// page polls a review until it's done. The types match
+// server/chess_trainer/review/routes.py.
+
+export type GameSource = 'chesscom' | 'bot'
+
+// Chess.com's time classes, plus maia for games from the Play page.
+export type GameKind = TimeClass | 'maia' | 'all'
+
+// Chess.com's labels for moves, worked out on the server.
+export type Label =
+  | 'brilliant'
+  | 'great'
+  | 'best'
+  | 'excellent'
+  | 'good'
+  | 'book'
+  | 'inaccuracy'
+  | 'mistake'
+  | 'miss'
+  | 'blunder'
+
+export type GameInfo = {
+  source: GameSource
+  game_id: string
+  kind: string
+  ended_at: number
+  time_control: string | null
+  // Mine, and the result from my side.
+  color: PlayerColor
+  result: 'win' | 'loss' | 'draw'
+  result_reason: string
+  my_rating: number | null
+  opponent: string
+  opponent_rating: number | null
+}
+
+export type ListedGame = GameInfo & {
+  review_status: 'pending' | 'done' | 'failed' | null
+  my_accuracy: number | null
+}
+
+export type ReviewedPosition = {
+  ply: number
+  // From White's side. Null where the game is over, as after checkmate.
+  score: Score | null
+  white_win_percent: number
+  best_line: { uci: string; san: string }[]
+}
+
+export type ReviewedMove = {
+  // The position the move leads to. The first move leads to ply 1.
+  ply: number
+  label: Label
+  // Set when the move allowed a forced mate or gave one up.
+  mate: 'allowed' | 'missed' | null
+  // How far the mover's win percent fell, out of 100. Negative when it rose.
+  win_percent_drop: number
+}
+
+export type Review = {
+  status: 'waiting' | 'reviewing' | 'done' | 'failed'
+  error: string | null
+  reviews_ahead: number
+  nodes: number
+  // False for reviews from before great and brilliant moves were found.
+  has_runner_ups: boolean
+  position_count: number
+  // Only the positions scored so far.
+  positions: ReviewedPosition[]
+  moves: ReviewedMove[]
+  my_accuracy: number | null
+  opponent_accuracy: number | null
+  // My costliest mistakes, misses and blunders, as plies in game order.
+  key_moments: number[]
+}
+
+export type GameReview = GameInfo & {
+  // Chess.com's own accuracy for me, for games reviewed there.
+  chesscom_accuracy: number | null
+  start_fen: string
+  moves: { uci: string; san: string }[]
+  review: Review | null
+}
+
+// The newest 50 finished games after `offset`.
+export function fetchReviewGames(kind: GameKind, offset: number): Promise<ListedGame[]> {
+  const query = new URLSearchParams({ kind, offset: String(offset) })
+  return request(`/api/review/games?${query}`)
+}
+
+function reviewPath(source: GameSource, gameId: string): string {
+  return `/api/review/games/${source}/${encodeURIComponent(gameId)}`
+}
+
+export function fetchGameReview(source: GameSource, gameId: string): Promise<GameReview> {
+  return request(reviewPath(source, gameId))
+}
+
+// Queues a review unless the game has one. A failed review starts over, and so
+// does a finished one when `again` is set.
+export function requestReview(
+  source: GameSource,
+  gameId: string,
+  again = false,
+): Promise<GameReview> {
+  const query = again ? '?again=true' : ''
+  return request(`${reviewPath(source, gameId)}/review${query}`, { method: 'POST' })
 }

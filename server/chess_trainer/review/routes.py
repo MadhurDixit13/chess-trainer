@@ -1,0 +1,309 @@
+import heapq
+import sqlite3
+import time
+from typing import Annotated, Any, Literal, Protocol
+
+import chess
+import chess.engine
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
+
+from chess_trainer.analysis.live import LineMove, Score
+from chess_trainer.chesscom.store import connected_username
+from chess_trainer.db import get_connection
+from chess_trainer.openings.lookup import get_openings_connection
+from chess_trainer.play.game import COLORS, Color, Result
+from chess_trainer.review import store
+from chess_trainer.review.game import line_from, mainline_boards, stored_score
+from chess_trainer.review.judge import MateChange, white_win_percent
+from chess_trainer.review.labels import Label, book_move_count, label_moves
+from chess_trainer.review.store import GameKey, GameKind, GameSource
+from chess_trainer.review.worker import NODES, review_worker
+
+router = APIRouter(prefix="/review")
+
+Connection = Annotated[sqlite3.Connection, Depends(get_connection)]
+
+# None until make openings builds data/openings.db. Reviews then have no book.
+Openings = Annotated[sqlite3.Connection | None, Depends(get_openings_connection)]
+
+GAMES_PER_PAGE = 50
+
+KEY_MOMENT_COUNT = 5
+
+# A mistake in a game that's already decided can cost almost nothing, so it
+# isn't a key moment.
+KEY_MOMENT_MIN_DROP = 10
+
+KEY_MOMENT_LABELS: tuple[Label, ...] = ("mistake", "miss", "blunder")
+
+
+class Waker(Protocol):
+    def wake(self) -> None: ...
+
+
+def get_review_worker() -> Waker:
+    return review_worker
+
+
+Worker = Annotated[Waker, Depends(get_review_worker)]
+
+
+class GameInfo(BaseModel):
+    source: GameSource
+    game_id: str
+    # A Chess.com time class such as rapid, or maia.
+    kind: str
+    ended_at: int
+    time_control: str | None
+    # Mine, and the result from my side.
+    color: Color
+    result: Result
+    result_reason: str
+    my_rating: int | None
+    opponent: str
+    opponent_rating: int | None
+
+
+class ListedGame(GameInfo):
+    review_status: Literal["pending", "done", "failed"] | None
+    my_accuracy: float | None
+
+
+class ReviewedPosition(BaseModel):
+    ply: int
+    # From White's side. Null where the game is over, as after checkmate.
+    score: Score | None
+    white_win_percent: float
+    best_line: list[LineMove]
+
+
+class ReviewedMove(BaseModel):
+    # The position the move leads to. The first move leads to ply 1.
+    ply: int
+    label: Label
+    # Set when the move allowed a forced mate or gave one up.
+    mate: MateChange | None
+    # How far the mover's win percent fell, out of 100. Negative when it rose.
+    win_percent_drop: float
+
+
+ReviewStatus = Literal["waiting", "reviewing", "done", "failed"]
+
+
+class Review(BaseModel):
+    status: ReviewStatus
+    error: str | None
+    # Reviews the worker finishes before starting this one.
+    reviews_ahead: int
+    nodes: int
+    # False for reviews from before great and brilliant moves were found.
+    has_runner_ups: bool
+    position_count: int
+    # Only the positions scored so far.
+    positions: list[ReviewedPosition]
+    moves: list[ReviewedMove]
+    my_accuracy: float | None
+    opponent_accuracy: float | None
+    # My costliest mistakes, misses and blunders, as plies in game order.
+    key_moments: list[int]
+
+
+class GameReview(GameInfo):
+    # Chess.com's own accuracy for me, for games reviewed there.
+    chesscom_accuracy: float | None
+    start_fen: str
+    moves: list[LineMove]
+    review: Review | None
+
+
+def game_info(game: store.GameRecord) -> dict[str, Any]:
+    return GameInfo.model_validate(game.model_dump()).model_dump()
+
+
+def find_finished_game(
+    connection: sqlite3.Connection, source: GameSource, game_id: str
+) -> tuple[GameKey, store.GameRecord]:
+    key = GameKey(source, game_id)
+    game = None
+    if source == "chesscom" or game_id.isdigit():
+        game = store.load_game(connection, key)
+    if game is None:
+        raise HTTPException(status_code=404, detail="That game doesn't exist.")
+    if game.ended_at is None:
+        raise HTTPException(status_code=409, detail="That game is still being played.")
+    return key, game
+
+
+def read_boards(game: store.GameRecord) -> list[chess.Board]:
+    try:
+        return mainline_boards(game.pgn)
+    except ValueError as error:
+        raise HTTPException(
+            status_code=500, detail="That game's moves couldn't be read."
+        ) from error
+
+
+def line_moves(board: chess.Board, uci_line: str) -> list[LineMove]:
+    moves: list[LineMove] = []
+    replay = board.copy(stack=False)
+    for move in line_from(board, uci_line):
+        moves.append(LineMove(uci=move.uci(), san=replay.san(move)))
+        replay.push(move)
+    return moves
+
+
+def review_status(review: store.ReviewRecord, reviews_ahead: int) -> ReviewStatus:
+    if review.error is not None:
+        return "failed"
+    if review.finished_at is not None:
+        return "done"
+    return "waiting" if reviews_ahead > 0 else "reviewing"
+
+
+def build_review(
+    connection: sqlite3.Connection,
+    openings: sqlite3.Connection | None,
+    game: store.GameRecord,
+    boards: list[chess.Board],
+    review: store.ReviewRecord,
+) -> Review:
+    stored = store.load_positions(connection, review.id)
+    scores = {
+        position.ply: stored_score(position, boards[position.ply])
+        for position in stored
+    }
+    positions = [
+        ReviewedPosition(
+            ply=position.ply,
+            score=None
+            if position.centipawns is None and position.mate is None
+            else Score(centipawns=position.centipawns, mate=position.mate),
+            white_win_percent=white_win_percent(scores[position.ply]),
+            best_line=line_moves(boards[position.ply], position.best_line),
+        )
+        for position in stored
+    ]
+
+    moves = [
+        ReviewedMove(
+            ply=move.ply,
+            label=move.label,
+            mate=move.mate,
+            win_percent_drop=move.win_percent_drop,
+        )
+        for move in label_moves(boards, stored, book_move_count(openings, boards))
+    ]
+
+    my_color = COLORS[game.color]
+    my_mistakes = [
+        move
+        for move in moves
+        if move.label in KEY_MOMENT_LABELS
+        and move.win_percent_drop >= KEY_MOMENT_MIN_DROP
+        and boards[move.ply - 1].turn == my_color
+    ]
+    worst = heapq.nlargest(
+        KEY_MOMENT_COUNT, my_mistakes, key=lambda move: move.win_percent_drop
+    )
+
+    accuracies = {
+        chess.WHITE: review.white_accuracy,
+        chess.BLACK: review.black_accuracy,
+    }
+    reviews_ahead = store.reviews_ahead(connection, review.id)
+    return Review(
+        status=review_status(review, reviews_ahead),
+        error=review.error,
+        reviews_ahead=reviews_ahead,
+        nodes=review.nodes,
+        has_runner_ups=review.has_runner_ups,
+        position_count=len(boards),
+        positions=positions,
+        moves=moves,
+        my_accuracy=accuracies[my_color],
+        opponent_accuracy=accuracies[not my_color],
+        key_moments=sorted(move.ply for move in worst),
+    )
+
+
+def game_review(
+    connection: sqlite3.Connection,
+    openings: sqlite3.Connection | None,
+    key: GameKey,
+    game: store.GameRecord,
+) -> GameReview:
+    boards = read_boards(game)
+    played = boards[-1].move_stack
+    review = store.load_review(connection, key)
+    return GameReview(
+        **game_info(game),
+        chesscom_accuracy=game.chesscom_accuracy,
+        start_fen=boards[0].fen(),
+        moves=[
+            LineMove(uci=move.uci(), san=boards[index].san(move))
+            for index, move in enumerate(played)
+        ],
+        review=None
+        if review is None
+        else build_review(connection, openings, game, boards, review),
+    )
+
+
+@router.get("/games")
+def list_games(
+    connection: Connection,
+    kind: GameKind = "rapid",
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[ListedGame]:
+    """Finished games, newest first, a page at a time."""
+    username = connected_username(connection)
+    if username is None and kind not in ("maia", "all"):
+        raise HTTPException(
+            status_code=409, detail="Connect a Chess.com account in Settings first."
+        )
+    listed: list[ListedGame] = []
+    for game in store.list_games(connection, username, kind, offset, GAMES_PER_PAGE):
+        status: Literal["pending", "done", "failed"] | None = None
+        if game.review_error is not None:
+            status = "failed"
+        elif game.review_finished_at is not None:
+            status = "done"
+        elif game.review_id is not None:
+            status = "pending"
+        my_accuracy = (
+            game.review_white_accuracy
+            if game.color == "white"
+            else game.review_black_accuracy
+        )
+        listed.append(
+            ListedGame(**game_info(game), review_status=status, my_accuracy=my_accuracy)
+        )
+    return listed
+
+
+@router.get("/games/{source}/{game_id}")
+def get_game_review(
+    source: GameSource, game_id: str, connection: Connection, openings: Openings
+) -> GameReview:
+    key, game = find_finished_game(connection, source, game_id)
+    return game_review(connection, openings, key, game)
+
+
+@router.post("/games/{source}/{game_id}/review")
+def request_review(
+    source: GameSource,
+    game_id: str,
+    connection: Connection,
+    openings: Openings,
+    worker: Worker,
+    again: bool = False,
+) -> GameReview:
+    """Queues a review, unless the game has one. A failed review starts over,
+    and so does a finished one when `again` is set."""
+    key, game = find_finished_game(connection, source, game_id)
+    # Refuses a game the worker couldn't read.
+    read_boards(game)
+    store.queue_review(connection, key, NODES, queued_at=int(time.time()), again=again)
+    worker.wake()
+    return game_review(connection, openings, key, game)

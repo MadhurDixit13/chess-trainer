@@ -37,7 +37,7 @@ This file is the issue tracker. The plan behind it is in [PLAN.md](PLAN.md).
 |---|---|---|
 | CT-008 | Board component (Chessground + chess.js) | done |
 | CT-009 | Analysis board with live Stockfish | done |
-| CT-010 | Play against Maia | doing |
+| CT-010 | Play against Maia | done |
 | CT-011 | Calibrate Maia's rating against my Chess.com rapid | todo |
 | CT-012 | Play from any position | todo |
 
@@ -55,7 +55,7 @@ This file is the issue tracker. The plan behind it is in [PLAN.md](PLAN.md).
 
 | ID | Title | Status |
 |---|---|---|
-| CT-018 | Game review with Stockfish | todo |
+| CT-018 | Game review with Stockfish | doing |
 | CT-019 | Think-first review mode | todo |
 | CT-020 | Mistake bank on spaced repetition | todo |
 | CT-021 | Weakness report | todo |
@@ -240,12 +240,14 @@ go. It trains speed under time pressure and works as a warm-up.
 
 ### CT-018: Game review with Stockfish
 
-For any saved or imported game, analyze each position with Stockfish at a
-fixed node count. Turn each centipawn score into a win chance with Lichess's
-formula, `win% = 50 + 50·(2/(1+e^(−0.00368208·cp)) − 1)`, and label each move
-an inaccuracy, mistake or blunder by how much it dropped that chance. List the
-biggest drops as key moments. Finding my real mistakes is what the whole
-training loop runs on.
+For any saved or imported game, a worker in the server scores each position
+with Stockfish at a fixed node count and saves it as it goes, so the page shows
+progress and a restart loses nothing. Each move gets one of Chess.com's labels,
+from brilliant to blunder, mostly by how far it dropped the mover's win chance,
+`win% = 50 + 50·(2/(1+e^(−0.00368208·cp)) − 1)`. The Review page shows the
+labels, a count of each for both sides, a win chance graph, each side's
+accuracy and my costliest moves as key moments. Finding my real mistakes is
+what the whole training loop runs on.
 
 ### CT-019: Think-first review mode
 

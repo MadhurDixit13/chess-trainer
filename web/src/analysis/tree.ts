@@ -114,6 +114,22 @@ export function treeFromPgn(game: PgnGame): MoveTree {
   return tree
 }
 
+// A game without variations. Each node's id is then its ply, the number of
+// half-moves played to reach it.
+export function treeFromMainLine(
+  startFen: string,
+  moves: { uci: string; san: string }[],
+): MoveTree {
+  return treeFromPgn({
+    start_fen: startFen,
+    moves: moves.map((move, index) => ({
+      parent: index === 0 ? null : index - 1,
+      uci: move.uci,
+      san: move.san,
+    })),
+  })
+}
+
 export type TreeToken =
   | { kind: 'move'; nodeId: number; label: string }
   | { kind: 'open' }
