@@ -181,6 +181,34 @@ About Maia-3:
   behind a lock, since python-chess cancels a command that's waiting when
   another arrives.
 
+About game review:
+
+- A worker thread in the server reviews queued games one at a time. Each
+  search gets 1,000,000 nodes, about 0.25 s on nine threads of this laptop.
+  Where the game's move was Stockfish's best, a second search scores the best
+  of the other moves. A rapid game takes 10 to 40 s.
+- Win chances and accuracy follow Lichess's published code. Accuracy won't
+  match Chess.com's, which uses its own formula.
+- Labels follow Chess.com's published cutoffs for the drop in the mover's win
+  chance: under 2 points is excellent, under 5 good, under 10 an inaccuracy,
+  under 20 a mistake, and more a blunder. Stockfish's own move is best.
+  Allowing or missing a forced mate is judged by Lichess's mate rule instead,
+  since a mate and a ten-pawn lead have the same win chance.
+- Chess.com doesn't define the other labels, so these are our own reading:
+  - Book: every move so far reaches a named position in `openings.db`.
+  - Great: the best move, not a capture, where every other move costs at
+    least 10 points.
+  - Brilliant: the best move or an excellent one that offers a piece the
+    reply takes, leaves the mover at least level, and isn't needed because
+    another move wins easily anyway.
+  - Miss: a mistake or blunder after the opponent's mistake, or one that gives
+    up a forced mate, which doesn't leave the mover worse off than before.
+- Over 12 of my rapid games, about 2 moves a game were great, and none were
+  brilliant once pieces already hanging stopped counting as sacrifices.
+- Scores are saved per position, and labels are worked out when a review is
+  read, so changing a threshold never needs Stockfish again. Accuracy is saved
+  when a review finishes, so lists of games can show it.
+
 ## Architecture
 
 ```
@@ -256,7 +284,8 @@ data/             downloads, databases and the Lichess cache (git-ignored)
 | M6 | Lessons | The gap check and the first Stage A lessons are playable |
 | M7 | Daily loop | The Today page says what to do, and the dashboard shows progress |
 
-Puzzles come before review because they're the quickest route to daily use.
+Game review (CT-018) was pulled ahead of the puzzles, because reviewing my own
+games was what I wanted first. The rest of M3 still follows M2.
 Lessons come late because writing them takes the longest.
 
 ## Gotchas

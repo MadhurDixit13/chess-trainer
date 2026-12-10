@@ -7,6 +7,17 @@
   --ok: #1a7f37;
   --bad: #cf222e;
   --muted: #6b6375;
+  /* Review labels, dark enough to read on white. */
+  --brilliant: #0e7c7b;
+  --great: #2b62c2;
+  --best: #1a7f37;
+  --excellent: #2f7a33;
+  --good: #557a3a;
+  --book: #8a6a45;
+  --inaccuracy: #8f6b00;
+  --mistake: #c76a00;
+  --miss: #c2185b;
+  --blunder: #cf222e;
 
   font: 16px/1.5 system-ui, 'Segoe UI', Roboto, sans-serif;
   color-scheme: light dark;
@@ -24,6 +35,16 @@
     --ok: #4ac26b;
     --bad: #ff6b6b;
     --muted: #9ca3af;
+    --brilliant: #3fd0c9;
+    --great: #7aa7ff;
+    --best: #5cc46d;
+    --excellent: #7fcf7f;
+    --good: #a3c585;
+    --book: #c8a27a;
+    --inaccuracy: #f0c84a;
+    --mistake: #f0a03c;
+    --miss: #ff6fa3;
+    --blunder: #ff6b6b;
   }
 }
 
@@ -408,4 +429,178 @@ button:disabled {
   background: var(--accent);
   color: #fff;
   text-decoration: none;
+}
+
+/* The move list's own color would win over a single class. */
+.label-brilliant,
+.tree-move.label-brilliant {
+  color: var(--brilliant);
+}
+
+.label-great,
+.tree-move.label-great {
+  color: var(--great);
+}
+
+.label-best,
+.tree-move.label-best {
+  color: var(--best);
+}
+
+.label-excellent,
+.tree-move.label-excellent {
+  color: var(--excellent);
+}
+
+.label-good,
+.tree-move.label-good {
+  color: var(--good);
+}
+
+.label-book,
+.tree-move.label-book {
+  color: var(--book);
+}
+
+.label-inaccuracy,
+.tree-move.label-inaccuracy {
+  color: var(--inaccuracy);
+}
+
+.label-mistake,
+.tree-move.label-mistake {
+  color: var(--mistake);
+}
+
+.label-miss,
+.tree-move.label-miss {
+  color: var(--miss);
+}
+
+.label-blunder,
+.tree-move.label-blunder {
+  color: var(--blunder);
+}
+
+.tree-move.current[class*='label-'] {
+  color: #fff;
+}
+
+.win-graph {
+  display: block;
+  width: 100%;
+  height: 72px;
+  margin-top: 8px;
+  border-radius: 3px;
+  background: #403d39;
+  cursor: pointer;
+}
+
+.win-graph-white {
+  fill: #f2f1ee;
+}
+
+.win-graph line {
+  /* The graph stretches, so lines keep their width in screen pixels. */
+  vector-effect: non-scaling-stroke;
+}
+
+.win-graph-middle {
+  stroke: #8a8781;
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+
+.win-graph-mark {
+  stroke-width: 2;
+  opacity: 0.8;
+}
+
+.win-graph-mark.label-brilliant {
+  stroke: var(--brilliant);
+}
+
+.win-graph-mark.label-great {
+  stroke: var(--great);
+}
+
+.win-graph-mark.label-mistake {
+  stroke: var(--mistake);
+}
+
+.win-graph-mark.label-miss {
+  stroke: var(--miss);
+}
+
+.win-graph-mark.label-blunder {
+  stroke: var(--blunder);
+}
+
+.win-graph-current {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.review-title {
+  margin: 0;
+}
+
+.move-comment {
+  font-weight: 400;
+}
+
+.review-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.label-summary {
+  margin: 8px 0;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.label-summary th,
+.label-summary td {
+  padding: 0 0 0 16px;
+  text-align: right;
+}
+
+.label-summary thead th {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.label-summary th[scope='row'] {
+  padding-left: 0;
+  text-align: left;
+  font-weight: 600;
+}
+
+.key-moments h3 {
+  margin: 16px 0 4px;
+  font-size: 1rem;
+}
+
+.key-moments ol {
+  margin: 0;
+  padding-left: 24px;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  text-decoration: underline;
+}
+
+.game-table {
+  margin-top: 16px;
 }

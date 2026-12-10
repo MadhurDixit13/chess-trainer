@@ -24,6 +24,7 @@ import {
   useCountdown,
 } from '../play/clock.ts'
 import { haveMoved, isMyTurn, resultText, treeFromBotGame } from '../play/game.ts'
+import { reviewHash } from '../review/review.ts'
 
 // Maia-3 plays from about 600 to 2600.
 const RATINGS = Array.from({ length: 21 }, (_, index) => 600 + index * 100)
@@ -206,8 +207,11 @@ export function PlayPage() {
           </div>
         ) : (
           <div className="board-buttons">
-            <a className="button-link" href={`#/analysis?game=${game.id}`}>
-              Analyze this game
+            <a
+              className="button-link"
+              href={reviewHash({ source: 'bot', game_id: String(game.id) })}
+            >
+              Review this game
             </a>
             <button type="button" onClick={() => receive(null)}>
               New game
@@ -298,7 +302,9 @@ function PastGames() {
               </td>
               <td>{resultText(game)}</td>
               <td>
-                <a href={`#/analysis?game=${game.id}`}>Analyze</a>
+                <a href={reviewHash({ source: 'bot', game_id: String(game.id) })}>
+                  Review
+                </a>
               </td>
             </tr>
           ))}

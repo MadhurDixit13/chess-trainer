@@ -1,10 +1,36 @@
 """Name the opening of a game or position from data/openings.db."""
 
 import sqlite3
+from collections.abc import Iterator
 
 import chess
 
-from chess_trainer.openings.build import Opening, position_key
+from chess_trainer.openings.build import OPENINGS_DATABASE_PATH, Opening, position_key
+
+
+def get_openings_connection() -> Iterator[sqlite3.Connection | None]:
+    """Opens data/openings.db to read. None until make openings builds it."""
+    if not OPENINGS_DATABASE_PATH.exists():
+        yield None
+        return
+    # A request's dependency and endpoint can run on different threads.
+    connection = sqlite3.connect(
+        f"{OPENINGS_DATABASE_PATH.as_uri()}?mode=ro",
+        uri=True,
+        check_same_thread=False,
+    )
+    try:
+        yield connection
+    finally:
+        connection.close()
+
+
+def is_named_position(connection: sqlite3.Connection, board: chess.Board) -> bool:
+    """Whether this exact position has an opening name."""
+    row = connection.execute(
+        "SELECT 1 FROM opening WHERE epd = ?", (position_key(board),)
+    ).fetchone()
+    return row is not None
 
 
 def find_opening(connection: sqlite3.Connection, board: chess.Board) -> Opening | None:

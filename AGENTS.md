@@ -24,7 +24,7 @@ Install the prerequisites first: `brew install stockfish zstd`, plus
 
 ```
 server/chess_trainer/   FastAPI app
-  main.py               mounts every router under /api; runs migrations at startup
+  main.py               mounts routers under /api; migrates, starts the review worker
   db.py                 data/app.db: connections and migrations
   engines.py            starts Stockfish and Maia
   settings.py           reads LICHESS_TOKEN from the environment or .env
@@ -34,6 +34,7 @@ server/chess_trainer/   FastAPI app
   openings/             builds data/openings.db; find_opening names a position
   play/                 games against Maia, kept in data/app.db as PGN
   lichess/              explorer and tablebase clients, cached in data/
+  review/               game review: a Stockfish worker, Chess.com-style labels
 server/scripts/         scripts run by hand: python -m scripts.<name>
 server/tests/           pytest; fakes.py holds the fake Chess.com
 web/src/
@@ -41,6 +42,7 @@ web/src/
   analysis/             move tree, live engine hook, evaluation bar
   board/                Board component (Chessground) and chess.js helpers
   play/                 clock and game helpers for the Play page
+  review/               review helpers and the win chance graph
   pages/                one component per page
   App.tsx               header and page switching
 data/                   git-ignored: databases, the Lichess cache, downloads
@@ -207,6 +209,11 @@ data/                   git-ignored: databases, the Lichess cache, downloads
     WebSocket closes, so a missed close shows up as "Event loop is closed".
   - Bound scores arrive as `info["lowerbound"]` or `info["upperbound"]`,
     keys its `InfoDict` type leaves out.
+- **python-chess scores a checkmated position as mate 0 for both sides**, so
+  `.mate()` can't tell who won. Compare the score with `Cp(0)` instead, as
+  `review.judge` does.
+- **React's StrictMode runs every effect twice in development.** A request an
+  effect sends must be safe to send twice, as queuing a review is.
 - **zsh ties `path` to `PATH`.** A shell loop variable named `path` empties
   the command search path. Use another name, such as `file`.
 - **httpx2 mock replies built with `content=`** are read when they're made, so
