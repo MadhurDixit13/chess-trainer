@@ -10,6 +10,7 @@ import {
   makeMainLine,
   pathTo,
   ROOT,
+  treeFromMainLine,
   treeFromPgn,
   treeTokens,
   uciMoves,
@@ -177,5 +178,18 @@ describe('treeFromPgn', () => {
         moves: [{ parent: null, uci: 'e2e5', san: 'e5' }],
       }),
     ).toThrow("The board couldn't play e5 from that PGN.")
+  })
+})
+
+describe('treeFromMainLine', () => {
+  it('numbers each node by its ply', () => {
+    const tree = treeFromMainLine(DEFAULT_POSITION, [
+      { uci: 'e2e4', san: 'e4' },
+      { uci: 'e7e5', san: 'e5' },
+    ])
+
+    expect(text(tree)).toBe('1. e4 e5')
+    expect(tree.map((node) => node.move?.san ?? null)).toEqual([null, 'e4', 'e5'])
+    expect(tree[2].parentId).toBe(1)
   })
 })

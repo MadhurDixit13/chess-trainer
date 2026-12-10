@@ -96,6 +96,49 @@ MIGRATIONS = [
     CREATE UNIQUE INDEX bot_game_in_progress ON bot_game (ended_at IS NULL)
         WHERE ended_at IS NULL;
     """,
+    # Stockfish's review of a game, and its score for each position.
+    """
+    CREATE TABLE game_review (
+        id INTEGER PRIMARY KEY,
+        -- Exactly one of these two names the game.
+        chesscom_uuid TEXT UNIQUE
+            REFERENCES chesscom_game (uuid) ON DELETE CASCADE,
+        bot_game_id INTEGER UNIQUE REFERENCES bot_game (id) ON DELETE CASCADE,
+        -- Stockfish's search size for every position, so scores compare fairly.
+        nodes INTEGER NOT NULL,
+        queued_at INTEGER NOT NULL,
+        -- Both null while the review waits or runs.
+        finished_at INTEGER,
+        error TEXT,
+        -- Set when the review finishes. Lists of games show them.
+        white_accuracy REAL,
+        black_accuracy REAL,
+        CHECK ((chesscom_uuid IS NULL) != (bot_game_id IS NULL))
+    ) STRICT;
+
+    CREATE TABLE review_position (
+        review_id INTEGER NOT NULL REFERENCES game_review (id) ON DELETE CASCADE,
+        -- Half-moves played before this position. The start is 0.
+        ply INTEGER NOT NULL,
+        -- From White's side. Both null when the game is over here, as after
+        -- checkmate, since Stockfish has nothing to search.
+        centipawns INTEGER,
+        mate INTEGER,
+        -- Stockfish's best line from here, as UCI moves split by spaces.
+        best_line TEXT NOT NULL,
+        PRIMARY KEY (review_id, ply)
+    ) STRICT;
+    """,
+    # The second-best move's score, which finds great and brilliant moves.
+    """
+    -- From White's side. Searched only where the game's move was Stockfish's
+    -- best and another move was legal. Both null elsewhere.
+    ALTER TABLE review_position ADD COLUMN runner_up_centipawns INTEGER;
+    ALTER TABLE review_position ADD COLUMN runner_up_mate INTEGER;
+    -- 1 for reviews that search runner-ups. Older reviews keep 0 and can't
+    -- find great or brilliant moves until they're reviewed again.
+    ALTER TABLE game_review ADD COLUMN has_runner_ups INTEGER NOT NULL DEFAULT 0;
+    """,
 ]
 
 

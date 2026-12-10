@@ -4,12 +4,14 @@ import { hashPath, useLocationHash } from './location.ts'
 import { AnalysisPage } from './pages/AnalysisPage.tsx'
 import { HomePage } from './pages/HomePage.tsx'
 import { PlayPage } from './pages/PlayPage.tsx'
+import { ReviewPage } from './pages/ReviewPage.tsx'
 import { SettingsPage } from './pages/SettingsPage.tsx'
 
 const PAGES = [
   { hash: '#/', label: 'Home', Page: HomePage },
   { hash: '#/analysis', label: 'Analysis', Page: AnalysisPage },
   { hash: '#/play', label: 'Play', Page: PlayPage },
+  { hash: '#/review', label: 'Review', Page: ReviewPage },
   { hash: '#/settings', label: 'Settings', Page: SettingsPage },
 ]
 

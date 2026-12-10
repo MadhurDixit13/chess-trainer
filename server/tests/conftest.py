@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from chess_trainer import db
 from chess_trainer.chesscom.routes import get_http_client
 from chess_trainer.main import app
+from chess_trainer.openings.lookup import get_openings_connection
 from tests.fakes import FakeChesscom
 
 
@@ -30,6 +31,8 @@ def api_client(
 ) -> Iterator[TestClient]:
     app.dependency_overrides[db.get_connection] = lambda: connection
     app.dependency_overrides[get_http_client] = fake_chesscom.client
+    # No opening names unless a test builds its own.
+    app.dependency_overrides[get_openings_connection] = lambda: None
     # Not used as a context manager, so startup never touches the real database.
     yield TestClient(app)
     app.dependency_overrides.clear()
