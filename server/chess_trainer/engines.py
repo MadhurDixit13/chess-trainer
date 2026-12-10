@@ -6,6 +6,10 @@ import chess.engine
 # The smallest Maia-3 model. It's quick on a CPU.
 MAIA_MODEL = "maia3-5m"
 
+# The model's version on Hugging Face. My level on Maia's scale was measured
+# against these weights, and newer ones could play differently.
+MAIA_REVISION = "b6559de2398d7140b985f28fd2c19fb5e47ddabe"
+
 
 class EngineNotFoundError(RuntimeError):
     pass
@@ -30,20 +34,19 @@ async def open_stockfish_async() -> chess.engine.UciProtocol:
     return engine
 
 
-def open_maia(
-    model: str = MAIA_MODEL, seed: int | None = None
-) -> chess.engine.SimpleEngine:
+def open_maia(seed: int | None = None) -> chess.engine.SimpleEngine:
     command = [
         # The server's own Python, so Maia comes from the same environment.
         sys.executable,
         "-m",
         "maia3.uci",
         "--model",
-        model,
+        MAIA_MODEL,
+        "--revision",
+        MAIA_REVISION,
         # Let Maia see the moves that led here, not just the final position.
         "--use-uci-history",
-        # Read only the weights make install downloaded. This keeps startup offline
-        # and stops a newly uploaded model from replacing the one we calibrated.
+        # Read only the weights make install downloaded, so startup stays offline.
         "--local-files-only",
     ]
     if seed is not None:
@@ -55,7 +58,7 @@ def open_maia(
         engine.ping()
     except chess.engine.EngineTerminatedError:
         raise EngineNotFoundError(
-            f"Maia could not load {model}. Its error is printed above. If the"
-            f" weights aren't downloaded, run: uv run maia3-cache --model {model}"
+            f"Maia could not load {MAIA_MODEL}. Its error is printed above. If the"
+            " weights aren't downloaded, run: make install"
         ) from None
     return engine

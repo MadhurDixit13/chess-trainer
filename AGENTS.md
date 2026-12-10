@@ -148,6 +148,10 @@ data/                   git-ignored: databases, the Lichess cache, downloads
   play. Maia's ratings are on the Lichess scale.
 - **Maia reads only downloaded weights** (`--local-files-only`). They come from
   `make install`, and a missing model fails in `open_maia` with a hint.
+- **Maia's weights are pinned** to `MAIA_REVISION` in `engines.py`, which both
+  `make install` and `open_maia` read. Without the pin, `make install` fetches
+  the newest weights and `--local-files-only` loads them, so my measured level
+  on Maia's scale would no longer hold.
 - **Chess.com's PubAPI:**
   - Usernames come back lowercase.
   - Stats give only the highest and lowest puzzle rating, not the current one.
@@ -213,6 +217,8 @@ data/                   git-ignored: databases, the Lichess cache, downloads
   request has its own connection.
 - **`include_router` copies routes when it's called**, so define a router's
   routes before including it.
+- **There's no formatter in `web/`.** Don't run `npx prettier`: npx downloads
+  it and rewrites whole files in its own style.
 - **Strict mypy rejects reaching through a module's imports**, such as
   `monkeypatch.setattr(client.time, ...)`. Patch by path instead:
   `monkeypatch.setattr("time.sleep", ...)`.

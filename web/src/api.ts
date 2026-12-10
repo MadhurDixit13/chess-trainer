@@ -213,6 +213,21 @@ export function fetchFinishedBotGames(): Promise<FinishedBotGame[]> {
   return request('/api/play/games')
 }
 
+// My level on Maia's scale, from my newest timed games against it.
+export type MaiaLevel = {
+  rating: number
+  // My real level is usually within this many points.
+  uncertainty: number
+  games: number
+  // Maia settings the form offers, for an even game and for training.
+  even_rating: number
+  training_rating: number
+}
+
+export function fetchMaiaLevel(): Promise<MaiaLevel> {
+  return request('/api/play/maia-level')
+}
+
 export function fetchCurrentBotGame(): Promise<BotGame | null> {
   return request('/api/play/games/current')
 }

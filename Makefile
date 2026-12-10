@@ -1,10 +1,9 @@
 .PHONY: install dev server web engines lichess puzzles openings lint typecheck test check
 
 # Stockfish comes from Homebrew: brew install stockfish
-# The Maia model matches MAIA_MODEL in server/chess_trainer/engines.py.
 install:
 	cd server && uv sync
-	cd server && uv run maia3-cache --model maia3-5m
+	cd server && uv run python -m scripts.download_maia
 	cd web && npm install
 
 # Runs both halves side by side. Ctrl-C stops both.

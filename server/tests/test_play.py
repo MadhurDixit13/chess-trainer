@@ -3,6 +3,7 @@ from typing import Any
 
 import chess
 import chess.engine
+import chess.pgn
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
@@ -12,6 +13,7 @@ from chess_trainer.main import app
 from chess_trainer.play import store
 from chess_trainer.play.game import (
     Ending,
+    Result,
     TimeControl,
     parse_time_control,
     timeout_ending,
@@ -274,6 +276,57 @@ def test_finished_games_are_listed_newest_first(play: TestClient) -> None:
     assert listed[0]["result"] == "loss"
     assert listed[0]["result_reason"] == "resigned"
     assert "pgn" not in listed[0]
+
+
+def add_finished_game(
+    connection: sqlite3.Connection,
+    rating: int,
+    result: Result,
+    time_control: str | None = "600",
+    engine: str = engines.MAIA_MODEL,
+) -> None:
+    game_id = store.insert_game(
+        connection,
+        engine=engine,
+        engine_rating=rating,
+        color="white",
+        time_control=time_control,
+        started_at=1_800_000_000,
+        pgn=str(chess.pgn.Game()),
+    )
+    ending = Ending(result, "resigned" if result == "loss" else "checkmated")
+    store.save_game(connection, game_id, "*", ending, 1_800_000_000 + game_id)
+
+
+def test_maia_level_starts_from_the_guess(play: TestClient) -> None:
+    level = play.get("/api/play/maia-level").json()
+
+    assert level == {
+        "rating": 1500,
+        "uncertainty": 246,
+        "games": 0,
+        "even_rating": 1500,
+        "training_rating": 1600,
+    }
+
+
+def test_maia_level_counts_only_finished_timed_games_against_this_maia(
+    play: TestClient, connection: sqlite3.Connection
+) -> None:
+    add_finished_game(connection, 1500, "win")
+    add_finished_game(connection, 1500, "win", time_control="900+10")
+    add_finished_game(connection, 1500, "loss", time_control=None)
+    add_finished_game(connection, 1500, "loss", engine="maia3-23m")
+    start(play, rating=2000)
+
+    level = play.get("/api/play/maia-level").json()
+
+    # Two wins and the two guessed draws: 3 points of 4 against 1500 is about
+    # 1500 + 400 · log10(3).
+    assert level["games"] == 2
+    assert level["rating"] == 1691
+    assert level["even_rating"] == 1700
+    assert level["training_rating"] == 1800
 
 
 def test_running_out_of_time_is_a_loss(play: TestClient) -> None:
