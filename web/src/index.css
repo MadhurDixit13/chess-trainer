@@ -98,6 +98,7 @@ main {
 }
 
 input,
+select,
 button {
   font: inherit;
   padding: 6px 10px;
@@ -157,7 +158,8 @@ button:disabled {
   font-weight: 600;
 }
 
-.games {
+.games,
+.past-games {
   margin-top: 32px;
 }
 
@@ -172,7 +174,8 @@ button:disabled {
   width: 240px;
 }
 
-.analysis-page {
+.analysis-page,
+.play-page {
   display: grid;
   grid-template-columns: minmax(0, 580px) minmax(260px, 1fr);
   gap: 24px;
@@ -180,7 +183,8 @@ button:disabled {
 }
 
 @media (max-width: 760px) {
-  .analysis-page {
+  .analysis-page,
+  .play-page {
     grid-template-columns: 1fr;
   }
 }
@@ -191,12 +195,44 @@ button:disabled {
 }
 
 .eval-bar {
+  position: relative;
   display: flex;
   flex-direction: column;
-  flex: 0 0 20px;
+  flex: 0 0 28px;
   border-radius: 3px;
   overflow: hidden;
   background: #403d39;
+}
+
+.eval-bar-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* The leader's end of the bar is in its color, so the text takes the other. */
+.eval-bar-label.white {
+  bottom: 4px;
+  color: #403d39;
+}
+
+.eval-bar-label.black {
+  top: 4px;
+  color: #f2f1ee;
+}
+
+.eval-bar.flipped .eval-bar-label.white {
+  top: 4px;
+  bottom: auto;
+}
+
+.eval-bar.flipped .eval-bar-label.black {
+  top: auto;
+  bottom: 4px;
 }
 
 /* White's share sits on White's side: the bottom, or the top when flipped. */
@@ -311,4 +347,65 @@ button:disabled {
   padding: 6px 8px;
   border-radius: 6px;
   border: 1px solid var(--border);
+}
+
+.play-board {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.clock {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.clock.running {
+  border-color: var(--accent);
+}
+
+.clock-time {
+  font: 600 20px/1.3 ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock.low .clock-time {
+  color: var(--bad);
+}
+
+.play-result {
+  font-size: 18px;
+}
+
+.play-setup {
+  display: grid;
+  gap: 16px;
+  max-width: 420px;
+}
+
+.play-setup h2 {
+  margin: 0;
+}
+
+.play-setup fieldset {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+/* A link that leads somewhere, drawn like the buttons next to it. */
+.button-link {
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  text-decoration: none;
 }

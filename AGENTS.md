@@ -32,6 +32,7 @@ server/chess_trainer/   FastAPI app
   chesscom/             Chess.com client, game import, storage, routes
   puzzles/              builds data/puzzles.db
   openings/             builds data/openings.db; find_opening names a position
+  play/                 games against Maia, kept in data/app.db as PGN
   lichess/              explorer and tablebase clients, cached in data/
 server/scripts/         scripts run by hand: python -m scripts.<name>
 server/tests/           pytest; fakes.py holds the fake Chess.com
@@ -39,6 +40,7 @@ web/src/
   api.ts                every call to the server
   analysis/             move tree, live engine hook, evaluation bar
   board/                Board component (Chessground) and chess.js helpers
+  play/                 clock and game helpers for the Play page
   pages/                one component per page
   App.tsx               header and page switching
 data/                   git-ignored: databases, the Lichess cache, downloads
@@ -94,7 +96,8 @@ data/                   git-ignored: databases, the Lichess cache, downloads
   analysis's WebSocket, which `analysis/useLiveAnalysis.ts` owns. Its message
   types still live in `api.ts`.
 - Pages are listed in `PAGES` in `App.tsx` and addressed by hash URLs such as
-  `#/settings`. There's no router library yet.
+  `#/settings`. A page reads options after a `?`, as in `#/analysis?game=12`,
+  with `hashParam` from `location.ts`. There's no router library yet.
 - An effect that fetches data uses an `ignore` flag, so a reply that arrives
   after the page closes doesn't update it.
 - Every chessboard is `<Board>` from `board/Board.tsx`. The page owns the

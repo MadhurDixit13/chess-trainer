@@ -18,3 +18,12 @@ export function formatScore(score: Score): string {
   if (pawns < 0) return `−${(-pawns).toFixed(2)}`
   return '0.00'
 }
+
+// A short score for the narrow evaluation bar, such as "1.2" or "#3". It has
+// no sign, since it sits at the end of the side that's ahead. From 10 pawns
+// up it drops the decimal, so it still fits.
+export function barLabel(score: Score): string {
+  if (score.mate !== null) return `#${Math.abs(score.mate)}`
+  const pawns = Math.abs(score.centipawns ?? 0) / 100
+  return pawns.toFixed(pawns < 10 ? 1 : 0)
+}

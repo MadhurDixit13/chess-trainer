@@ -72,6 +72,30 @@ MIGRATIONS = [
     """
     DELETE FROM chesscom_game WHERE result_reason = 'aborted';
     """,
+    # Games played in the app against its own engines, such as Maia.
+    """
+    CREATE TABLE bot_game (
+        id INTEGER PRIMARY KEY,
+        engine TEXT NOT NULL,
+        -- The rating the engine played at, for engines that take one.
+        engine_rating INTEGER,
+        -- My color.
+        color TEXT NOT NULL,
+        -- Chess.com's format, such as 600 or 900+10. Null for no clock.
+        time_control TEXT,
+        started_at INTEGER NOT NULL,
+        -- These three stay null while the game is in progress.
+        ended_at INTEGER,
+        result TEXT,
+        result_reason TEXT,
+        -- Rewritten after every move, so a game in progress survives a reload.
+        pgn TEXT NOT NULL
+    ) STRICT;
+
+    -- Every unfinished game has the same key here, so only one can exist.
+    CREATE UNIQUE INDEX bot_game_in_progress ON bot_game (ended_at IS NULL)
+        WHERE ended_at IS NULL;
+    """,
 ]
 
 

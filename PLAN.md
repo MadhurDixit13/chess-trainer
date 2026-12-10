@@ -171,6 +171,10 @@ About Maia-3:
   the weights can't change under a calibration.
 - With temperature above 0 it picks moves at random, but from a fixed seed (42),
   so every new process makes the same choices. Play needs a random `--seed`.
+- Play shares one Maia process across games. The first move starts it with a
+  random seed, which takes about 1.1 s with torch loading. Moves take turns
+  behind a lock, since python-chess cancels a command that's waiting when
+  another arrives.
 
 ## Architecture
 

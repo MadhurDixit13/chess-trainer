@@ -30,7 +30,9 @@ async def open_stockfish_async() -> chess.engine.UciProtocol:
     return engine
 
 
-def open_maia(model: str = MAIA_MODEL) -> chess.engine.SimpleEngine:
+def open_maia(
+    model: str = MAIA_MODEL, seed: int | None = None
+) -> chess.engine.SimpleEngine:
     command = [
         # The server's own Python, so Maia comes from the same environment.
         sys.executable,
@@ -44,6 +46,9 @@ def open_maia(model: str = MAIA_MODEL) -> chess.engine.SimpleEngine:
         # and stops a newly uploaded model from replacing the one we calibrated.
         "--local-files-only",
     ]
+    if seed is not None:
+        # Maia seeds its random move choices once, at startup. The default is 42.
+        command += ["--seed", str(seed)]
     engine = chess.engine.SimpleEngine.popen_uci(command)
     try:
         # Maia loads its model on the first ping, so a missing file fails here.

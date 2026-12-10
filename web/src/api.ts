@@ -30,6 +30,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!response.ok) {
     throw new Error(await errorMessage(response))
   }
+  // 204 No Content has no body to read.
+  if (response.status === 204) return undefined as T
   return (await response.json()) as T
 }
 
@@ -156,4 +158,102 @@ export type AnalysisRequest =
 export function liveAnalysisUrl(): string {
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
   return `${protocol}//${window.location.host}/api/analysis/live`
+}
+
+// Games against Maia. The server keeps the game in progress, so a reload
+// picks it up again. The types match server/chess_trainer/play/routes.py.
+
+export type PlayerColor = 'white' | 'black'
+
+export type BotMove = {
+  uci: string
+  san: string
+  // Time left after the move, increment included. Null without a clock.
+  clock_ms: number | null
+}
+
+export type BotGame = {
+  id: number
+  engine: string
+  engine_rating: number | null
+  color: PlayerColor
+  // Chess.com's format, such as 600 or 900+10. Null for no clock.
+  time_control: string | null
+  start_fen: string
+  fen: string
+  moves: BotMove[]
+  // Each side's time left now. Null without a clock.
+  clocks: { white_ms: number; black_ms: number } | null
+  // From my side. All three stay null while the game is in progress.
+  result: 'win' | 'loss' | 'draw' | null
+  result_reason: string | null
+  ended_at: number | null
+  started_at: number
+  pgn: string
+}
+
+export type BotGameSettings = {
+  rating: number
+  color: PlayerColor | 'random'
+  time_control: string | null
+}
+
+// A finished game without its moves, for the list of past games.
+export type FinishedBotGame = Pick<
+  BotGame,
+  'id' | 'engine' | 'engine_rating' | 'color' | 'time_control' | 'started_at'
+> & {
+  ended_at: number
+  result: NonNullable<BotGame['result']>
+  result_reason: string
+}
+
+// The newest 50 finished games first.
+export function fetchFinishedBotGames(): Promise<FinishedBotGame[]> {
+  return request('/api/play/games')
+}
+
+export function fetchCurrentBotGame(): Promise<BotGame | null> {
+  return request('/api/play/games/current')
+}
+
+export function fetchBotGame(id: number): Promise<BotGame> {
+  return request(`/api/play/games/${id}`)
+}
+
+export function startBotGame(settings: BotGameSettings): Promise<BotGame> {
+  return request('/api/play/games', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(settings),
+  })
+}
+
+// Sends my move and returns the game after Maia's reply.
+export function playBotMove(
+  id: number,
+  uci: string,
+  clockMs: number | null,
+): Promise<BotGame> {
+  return request(`/api/play/games/${id}/moves`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ uci, clock_ms: clockMs }),
+  })
+}
+
+export function endBotGame(
+  id: number,
+  reason: 'resigned' | 'timeout',
+): Promise<BotGame> {
+  return request(`/api/play/games/${id}/end`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reason }),
+  })
+}
+
+// Only before my first move. The game is deleted, not scored.
+export function abortBotGame(id: number): Promise<void> {
+  return request(`/api/play/games/${id}`, { method: 'DELETE' })
 }

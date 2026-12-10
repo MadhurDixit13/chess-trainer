@@ -9,6 +9,7 @@ import '@lichess-org/chessground/assets/chessground.brown.css'
 import '@lichess-org/chessground/assets/chessground.cburnett.css'
 import './board.css'
 import {
+  castlingDestination,
   isPromotion,
   isSquare,
   legalDestinations,
@@ -62,8 +63,10 @@ export function Board({
   }
   const promotion = pendingPromotion?.fen === fen ? pendingPromotion : null
 
-  function handleBoardMove(from: Key, to: Key) {
-    if (!isSquare(from) || !isSquare(to)) return
+  function handleBoardMove(from: Key, dropped: Key) {
+    if (!isSquare(from) || !isSquare(dropped)) return
+    // Chessground has already moved the rook beside the king.
+    const to = castlingDestination(chess, from, dropped)
     setBoardMoveCount((count) => count + 1)
     if (isPromotion(chess, from, to)) {
       setPendingPromotion({ fen, from, to })

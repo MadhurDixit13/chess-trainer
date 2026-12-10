@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatScore, whiteWinChance } from './score.ts'
+import { barLabel, formatScore, whiteWinChance } from './score.ts'
 
 const centipawns = (value: number) => ({ centipawns: value, mate: null })
 const mate = (moves: number) => ({ centipawns: null, mate: moves })
@@ -30,5 +30,19 @@ describe('formatScore', () => {
     [mate(-2), '#−2'],
   ])('writes %j as %s', (score, label) => {
     expect(formatScore(score)).toBe(label)
+  })
+})
+
+describe('barLabel', () => {
+  it.each([
+    [centipawns(34), '0.3'],
+    [centipawns(-120), '1.2'],
+    [centipawns(0), '0.0'],
+    [centipawns(994), '9.9'],
+    [centipawns(1234), '12'],
+    [mate(3), '#3'],
+    [mate(-2), '#2'],
+  ])('writes %j as %s', (score, label) => {
+    expect(barLabel(score)).toBe(label)
   })
 })
