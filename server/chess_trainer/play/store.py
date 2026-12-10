@@ -72,6 +72,24 @@ def finished_games(connection: sqlite3.Connection, limit: int) -> list[GameRecor
     return [GameRecord.model_validate(dict(row)) for row in rows]
 
 
+def timed_results(
+    connection: sqlite3.Connection, engine: str, limit: int
+) -> list[tuple[int, Result]]:
+    """The engine's rating and my result in my newest finished games with a
+    clock. Without one I can think as long as I like."""
+    rows = connection.execute(
+        """
+        SELECT engine_rating, result FROM bot_game
+        WHERE engine = ? AND ended_at IS NOT NULL AND time_control IS NOT NULL
+            AND engine_rating IS NOT NULL
+        ORDER BY ended_at DESC, id DESC
+        LIMIT ?
+        """,
+        (engine, limit),
+    ).fetchall()
+    return [(row["engine_rating"], row["result"]) for row in rows]
+
+
 def game_in_progress(connection: sqlite3.Connection) -> GameRecord | None:
     row = connection.execute("SELECT * FROM bot_game WHERE ended_at IS NULL").fetchone()
     return None if row is None else GameRecord.model_validate(dict(row))

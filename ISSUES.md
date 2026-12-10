@@ -38,7 +38,7 @@ This file is the issue tracker. The plan behind it is in [PLAN.md](PLAN.md).
 | CT-008 | Board component (Chessground + chess.js) | done |
 | CT-009 | Analysis board with live Stockfish | done |
 | CT-010 | Play against Maia | done |
-| CT-011 | Calibrate Maia's rating against my Chess.com rapid | todo |
+| CT-011 | Calibrate Maia's rating against my Chess.com rapid | doing |
 | CT-012 | Play from any position | todo |
 
 ### M2: Puzzles
@@ -55,7 +55,7 @@ This file is the issue tracker. The plan behind it is in [PLAN.md](PLAN.md).
 
 | ID | Title | Status |
 |---|---|---|
-| CT-018 | Game review with Stockfish | doing |
+| CT-018 | Game review with Stockfish | done |
 | CT-019 | Think-first review mode | todo |
 | CT-020 | Mistake bank on spaced repetition | todo |
 | CT-021 | Weakness report | todo |
@@ -191,11 +191,12 @@ far better sparring than a weakened Stockfish.
 
 ### CT-011: Calibrate Maia's rating against my Chess.com rapid
 
-Play about ten games against Maia at a few settings and record the results.
-Then pick a default rating that gives me roughly even games, and one about 100
-points stronger for training. Maia's ratings use the Lichess scale, which
-differs from Chess.com's, so the numbers can't be trusted without this. Keep
-the same weights afterwards, since `make install` can fetch newer ones.
+Maia's ratings use the Lichess scale, and it never runs short of time, so its
+number alone doesn't say how even a game will be. The server works out my
+level on Maia's scale from my newest timed games against it, with the Elo
+formula, and the Play page suggests an even setting and one 100 points
+stronger for training. Maia's weights are pinned to one version, since `make
+install` would otherwise fetch newer ones that play differently.
 
 ### CT-012: Play from any position
 

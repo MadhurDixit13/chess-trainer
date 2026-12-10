@@ -9,6 +9,8 @@ import {
   type FinishedBotGame,
   fetchCurrentBotGame,
   fetchFinishedBotGames,
+  fetchMaiaLevel,
+  type MaiaLevel,
   playBotMove,
   startBotGame,
 } from '../api.ts'
@@ -318,9 +320,26 @@ type GameSetupProps = {
 }
 
 function GameSetup({ busy, onStart }: GameSetupProps) {
-  const [rating, setRating] = useState(1500)
+  // Null until I pick one, so the even setting can fill it in once it loads.
+  const [pickedRating, setPickedRating] = useState<number | null>(null)
+  const [level, setLevel] = useState<MaiaLevel | null>(null)
   const [color, setColor] = useState<BotGameSettings['color']>('white')
   const [timeControl, setTimeControl] = useState<string | null>('600')
+  const rating = pickedRating ?? level?.even_rating ?? 1500
+
+  // Fetched each time the setup shows, so a game just finished counts.
+  useEffect(() => {
+    let ignore = false
+    fetchMaiaLevel()
+      .then((loaded) => {
+        if (!ignore) setLevel(loaded)
+      })
+      // The form works without it, from 1500.
+      .catch(() => undefined)
+    return () => {
+      ignore = true
+    }
+  }, [])
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -334,7 +353,7 @@ function GameSetup({ busy, onStart }: GameSetupProps) {
         Maia's rating{' '}
         <select
           value={rating}
-          onChange={(event) => setRating(Number(event.target.value))}
+          onChange={(event) => setPickedRating(Number(event.target.value))}
         >
           {RATINGS.map((value) => (
             <option key={value} value={value}>
@@ -343,6 +362,7 @@ function GameSetup({ busy, onStart }: GameSetupProps) {
           ))}
         </select>
       </label>
+      {level && <MaiaLevelNote level={level} onPick={setPickedRating} />}
       <fieldset>
         <legend>Your color</legend>
         {(['white', 'black', 'random'] as const).map((value) => (
@@ -380,5 +400,33 @@ function GameSetup({ busy, onStart }: GameSetupProps) {
         after the server starts takes a second while it loads.
       </p>
     </form>
+  )
+}
+
+type MaiaLevelNoteProps = {
+  level: MaiaLevel
+  onPick: (rating: number) => void
+}
+
+function MaiaLevelNote({ level, onPick }: MaiaLevelNoteProps) {
+  const games = level.games === 1 ? 'game' : 'games'
+  return (
+    <div>
+      <p className="muted">
+        {level.games === 0
+          ? 'Play a few games with a clock, and this finds the Maia rating that ' +
+            'gives you even games.'
+          : `Your level on Maia's scale: about ${level.rating}, give or take ` +
+            `${level.uncertainty}, from ${level.games} timed ${games}.`}
+      </p>
+      <div className="board-buttons">
+        <button type="button" onClick={() => onPick(level.even_rating)}>
+          Even ({level.even_rating})
+        </button>
+        <button type="button" onClick={() => onPick(level.training_rating)}>
+          Training ({level.training_rating})
+        </button>
+      </div>
+    </div>
   )
 }

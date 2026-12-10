@@ -164,11 +164,16 @@ About Maia-3:
   CPU.
 - Models come in 5M, 23M and 79M sizes. Start with 5M or 23M on CPU. The 5M
   model starts in about 0.5 s and picks a move in about 12 ms on this laptop.
-- Its ratings are on the Lichess scale, not Chess.com's, so calibrate it against
-  my Chess.com rating (CT-011).
+- Its ratings are on the Lichess scale, not Chess.com's, and it never runs short
+  of time. So the Play page measures my level on Maia's scale from my 30 newest
+  timed games against it (CT-011). The Elo formula gives my expected score
+  against each setting, and my level is the rating where the expected total
+  matches my real one. Two imaginary draws against 1500 stand in until I've
+  played a few games. Ten games still leave about ±100 points of doubt.
 - The app starts it with `--use-uci-history`, so it sees the moves that led to
-  the position, and `--local-files-only`, so it never downloads at startup and
-  the weights can't change under a calibration.
+  the position, and `--local-files-only`, so it never downloads at startup.
+- Its weights are pinned to one version (`MAIA_REVISION` in `engines.py`), so
+  my measured level stays true.
 - With temperature above 0 it picks moves at random, but from a fixed seed (42),
   so every new process makes the same choices. Play needs a random `--seed`.
 - Play shares one Maia process across games. The first move starts it with a
@@ -300,8 +305,8 @@ Lessons come late because writing them takes the longest.
   ignores the move counters, so a "win" with a high halfmove clock can still be
   a 50-move draw. Each move's `category` is the opponent's result after it, so
   the best move reads "loss".
-- **Maia ratings:** Lichess scale, not Chess.com. Calibrate before trusting the
-  numbers.
+- **Maia ratings:** Lichess scale, not Chess.com. Trust the level the Play page
+  measures, not the setting's number.
 - **Data in git:** never commit `data/`. It holds files several gigabytes in
   size.
 - **AGPL:** anyone I let use a hosted copy must be able to get the source. This

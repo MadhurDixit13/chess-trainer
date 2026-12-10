@@ -15,6 +15,13 @@ from pydantic import BaseModel, Field
 from chess_trainer import engines
 from chess_trainer.db import get_connection
 from chess_trainer.play import store
+from chess_trainer.play.calibration import (
+    HIGHEST_SETTING,
+    LOWEST_SETTING,
+    TRAINING_MARGIN,
+    estimate_level,
+    nearest_setting,
+)
 from chess_trainer.play.game import (
     COLORS,
     TIME_CONTROL_PATTERN,
@@ -50,8 +57,8 @@ Maia = Annotated[MoveChooser, Depends(get_maia)]
 
 
 class StartRequest(BaseModel):
-    # Maia-3 plays from about 600 to 2600, on the Lichess scale.
-    rating: int = Field(ge=600, le=2600)
+    # On the Lichess scale.
+    rating: int = Field(ge=LOWEST_SETTING, le=HIGHEST_SETTING)
     color: Literal["white", "black", "random"]
     # Such as 600 or 900+10. Null for no clock.
     time_control: str | None = Field(default=None, pattern=f"^{TIME_CONTROL_PATTERN}$")
@@ -112,6 +119,23 @@ class FinishedGame(BaseModel):
 
 # Enough to find a recent game. A longer history can page later.
 FINISHED_GAME_LIMIT = 50
+
+# My level comes from this many of my newest timed games, so it follows me as
+# I improve.
+LEVEL_GAME_LIMIT = 30
+
+
+class MaiaLevel(BaseModel):
+    # My level on Maia's scale. Close to the starting guess until I've played a
+    # few timed games.
+    rating: int
+    # My real level is usually within this many points.
+    uncertainty: int
+    # Timed games it comes from.
+    games: int
+    # Maia settings, as the Play page offers them.
+    even_rating: int
+    training_rating: int
 
 
 def game_response(record: store.GameRecord) -> BotGame:
@@ -222,6 +246,19 @@ def list_finished_games(connection: Connection) -> list[FinishedGame]:
 
 
 # Before /games/{game_id}, which would otherwise catch "current".
+@router.get("/maia-level")
+def get_maia_level(connection: Connection) -> MaiaLevel:
+    results = store.timed_results(connection, engines.MAIA_MODEL, LEVEL_GAME_LIMIT)
+    level = estimate_level(results)
+    return MaiaLevel(
+        rating=round(level.rating),
+        uncertainty=round(level.uncertainty),
+        games=level.games,
+        even_rating=nearest_setting(level.rating),
+        training_rating=nearest_setting(level.rating + TRAINING_MARGIN),
+    )
+
+
 @router.get("/games/current")
 def get_current_game(connection: Connection) -> BotGame | None:
     record = store.game_in_progress(connection)
