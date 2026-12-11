@@ -85,23 +85,54 @@ def result_header(ending: Ending, my_color: chess.Color) -> str:
     return "1-0" if white_won else "0-1"
 
 
+def start_board(fen: str | None) -> chess.Board:
+    """The position a new game starts from. The usual start without a FEN.
+
+    Raises ValueError with a message the page can show.
+    """
+    if fen is None:
+        return chess.Board()
+    try:
+        board = chess.Board(fen)
+    except ValueError:
+        raise ValueError("That FEN isn't a chess position.") from None
+    if not board.is_valid():
+        raise ValueError("That position can't come up in a real game.")
+    # Either color works here: only whether the game is over matters.
+    if rules_ending(board, chess.WHITE) is not None:
+        raise ValueError("The game is already over in that position.")
+    return board
+
+
+def is_usual_start(board: chess.Board) -> bool:
+    return board.fen() == chess.STARTING_FEN
+
+
 def new_game(
+    board: chess.Board,
     my_color: chess.Color,
-    rating: int,
+    opponent: str,
+    rating: int | None,
     time_control: str | None,
     started_at: int,
 ) -> chess.pgn.Game:
     game = chess.pgn.Game()
-    game.headers["Event"] = "Game against Maia"
+    game.headers["Event"] = f"Game against {opponent}"
     game.headers["Site"] = "Chess Trainer"
     game.headers["Date"] = time.strftime("%Y.%m.%d", time.localtime(started_at))
-    maia_side = "Black" if my_color == chess.WHITE else "White"
+    opponent_side = "Black" if my_color == chess.WHITE else "White"
     my_side = "White" if my_color == chess.WHITE else "Black"
     game.headers[my_side] = "Me"
-    game.headers[maia_side] = f"Maia {rating}"
-    game.headers[f"{maia_side}Elo"] = str(rating)
+    if rating is None:
+        game.headers[opponent_side] = opponent
+    else:
+        game.headers[opponent_side] = f"{opponent} {rating}"
+        game.headers[f"{opponent_side}Elo"] = str(rating)
     # "-" means no time control in PGN.
     game.headers["TimeControl"] = time_control or "-"
+    if not is_usual_start(board):
+        # Adds the FEN and SetUp headers, which game.board() reads back.
+        game.setup(board)
     return game
 
 

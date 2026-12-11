@@ -56,7 +56,7 @@ export const KIND_LABELS: Record<GameKind, string> = {
   blitz: 'Chess.com blitz',
   bullet: 'Chess.com bullet',
   daily: 'Chess.com daily',
-  maia: 'Against Maia',
+  maia: 'Against Maia or Stockfish',
   all: 'All games',
 }
 

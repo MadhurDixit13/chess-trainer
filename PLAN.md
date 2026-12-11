@@ -166,10 +166,11 @@ About Maia-3:
   model starts in about 0.5 s and picks a move in about 12 ms on this laptop.
 - Its ratings are on the Lichess scale, not Chess.com's, and it never runs short
   of time. So the Play page measures my level on Maia's scale from my 30 newest
-  timed games against it (CT-011). The Elo formula gives my expected score
-  against each setting, and my level is the rating where the expected total
-  matches my real one. Two imaginary draws against 1500 stand in until I've
-  played a few games. Ten games still leave about ±100 points of doubt.
+  timed games against it from the usual start (CT-011). The Elo formula gives
+  my expected score against each setting, and my level is the rating where the
+  expected total matches my real one. Two imaginary draws against 1500 stand in
+  until I've played a few games. Ten games still leave about ±100 points of
+  doubt.
 - The app starts it with `--use-uci-history`, so it sees the moves that led to
   the position, and `--local-files-only`, so it never downloads at startup.
 - Its weights are pinned to one version (`MAIA_REVISION` in `engines.py`), so

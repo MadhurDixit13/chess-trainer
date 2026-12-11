@@ -139,6 +139,12 @@ MIGRATIONS = [
     -- find great or brilliant moves until they're reviewed again.
     ALTER TABLE game_review ADD COLUMN has_runner_ups INTEGER NOT NULL DEFAULT 0;
     """,
+    # Games started from a position other than the usual start.
+    """
+    -- Null for the usual start. The PGN's FEN header holds it too, but my Maia
+    -- level needs to skip these games in SQL.
+    ALTER TABLE bot_game ADD COLUMN start_fen TEXT;
+    """,
 ]
 
 

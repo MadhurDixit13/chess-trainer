@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from chess_trainer import db
 from chess_trainer.analysis.routes import router as analysis_router
 from chess_trainer.chesscom.routes import router as chesscom_router
-from chess_trainer.play.maia import maia_player
+from chess_trainer.play.players import maia_player, stockfish_player
 from chess_trainer.play.routes import router as play_router
 from chess_trainer.review.routes import router as review_router
 from chess_trainer.review.worker import review_worker
@@ -24,9 +24,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     review_worker.start()
     yield
     # Waiting for engines to quit blocks, so it happens off the event loop.
-    # Maia's process runs only if a game started it.
+    # The players' processes run only if a game started them.
     await asyncio.to_thread(review_worker.stop)
     await asyncio.to_thread(maia_player.close)
+    await asyncio.to_thread(stockfish_player.close)
 
 
 app = FastAPI(title="Chess Trainer", lifespan=lifespan)

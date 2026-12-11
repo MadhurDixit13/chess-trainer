@@ -1,7 +1,14 @@
 import { Chess, DEFAULT_POSITION } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import type { BotGame, PlayerColor } from '../api.ts'
-import { haveMoved, isMyTurn, resultText, treeFromBotGame } from './game.ts'
+import {
+  haveMoved,
+  isMyTurn,
+  playHash,
+  resultText,
+  samePosition,
+  treeFromBotGame,
+} from './game.ts'
 
 // Plays the moves with chess.js, so every FEN and SAN is real.
 function botGame(color: PlayerColor, ucis: string[]): BotGame {
@@ -14,6 +21,7 @@ function botGame(color: PlayerColor, ucis: string[]): BotGame {
     id: 1,
     engine: 'maia3-5m',
     engine_rating: 1500,
+    opponent: 'Maia 1500',
     color,
     time_control: null,
     start_fen: DEFAULT_POSITION,
@@ -71,9 +79,34 @@ describe('resultText', () => {
     ['win', 'checkmated', 'You won by checkmate.'],
     ['loss', 'timeout', 'You ran out of time.'],
     ['draw', 'repetition', 'Draw by repetition.'],
-    ['loss', 'something new', 'Maia won.'],
+    ['loss', 'checkmated', 'Maia 1500 won by checkmate.'],
+    ['loss', 'something new', 'Maia 1500 won.'],
   ] as const)('describes %s by %s', (result, reason, text) => {
     const game = { ...botGame('white', []), result, result_reason: reason }
     expect(resultText(game)).toBe(text)
+  })
+})
+
+describe('playHash', () => {
+  it('carries the position and my color', () => {
+    const fen = '8/8/8/4k3/8/8/4P3/4K3 w - - 0 1'
+
+    const hash = playHash(fen, 'black')
+
+    const query = new URLSearchParams(hash.slice(hash.indexOf('?') + 1))
+    expect(hash.startsWith('#/play?')).toBe(true)
+    expect(query.get('fen')).toBe(fen)
+    expect(query.get('color')).toBe('black')
+  })
+})
+
+describe('samePosition', () => {
+  it('ignores the en passant square and move counters', () => {
+    const chess = new Chess()
+    chess.move('e4')
+    const [pieces, turn, castling] = chess.fen().split(' ')
+
+    expect(samePosition(chess.fen(), `${pieces} ${turn} ${castling} - 0 9`)).toBe(true)
+    expect(samePosition(chess.fen(), DEFAULT_POSITION)).toBe(false)
   })
 })

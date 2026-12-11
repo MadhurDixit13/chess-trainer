@@ -1,5 +1,5 @@
 import type { Color } from '@lichess-org/chessground/types'
-import { DEFAULT_POSITION, type Move, validateFen } from 'chess.js'
+import { Chess, DEFAULT_POSITION, type Move, validateFen } from 'chess.js'
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
 import { type AnalysisUpdate, fetchGameReview, parsePgn } from '../api.ts'
 import { EngineLines } from '../analysis/EngineLines.tsx'
@@ -29,6 +29,7 @@ import { type Arrow, Board } from '../board/Board.tsx'
 import { isSquare, playUci, positionStatus } from '../board/rules.ts'
 import { messageOf } from '../format.ts'
 import { hashParam, useLocationHash } from '../location.ts'
+import { playHash } from '../play/game.ts'
 
 // A finished game has a result. Otherwise the best line decides, if there is one.
 function evaluate(fen: string, analysis: AnalysisUpdate | null): Evaluation {
@@ -97,6 +98,7 @@ export function AnalysisPage() {
   const moves = useMemo(() => uciMoves(tree, currentId), [tree, currentId])
   const live = useLiveAnalysis(tree[ROOT].fen, moves, engineOn)
   const evaluation = evaluate(node.fen, live.current ?? live.latest)
+  const gameOver = useMemo(() => new Chess(node.fen).isGameOver(), [node.fen])
 
   function startFrom(newTree: MoveTree) {
     setTree(newTree)
@@ -271,6 +273,14 @@ export function AnalysisPage() {
             New board
           </button>
         </div>
+        {!gameOver && (
+          <div className="board-buttons">
+            {/* I play the side at the bottom of the board. */}
+            <a className="button-link" href={playHash(node.fen, orientation)}>
+              Play from here
+            </a>
+          </div>
+        )}
 
         <form className="load-form" onSubmit={load}>
           <textarea

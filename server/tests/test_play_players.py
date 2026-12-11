@@ -7,7 +7,11 @@ import chess.engine
 import pytest
 
 from chess_trainer import engines
-from chess_trainer.play.maia import MaiaPlayer, open_maia_for_play
+from chess_trainer.play.players import (
+    EnginePlayer,
+    open_maia_for_play,
+    open_stockfish_for_play,
+)
 
 
 class FakeEngine:
@@ -53,9 +57,13 @@ class FakeOpener:
         return engine
 
 
+def rated_player(opener: FakeOpener) -> EnginePlayer:
+    return EnginePlayer(opener, chess.engine.Limit(nodes=1), rating_option="Elo")
+
+
 def test_one_process_plays_every_move_at_the_asked_rating() -> None:
     opener = FakeOpener()
-    player = MaiaPlayer(opener)
+    player = rated_player(opener)
 
     player.choose_move(chess.Board(), 1100)
     player.choose_move(chess.Board(), 1900)
@@ -66,7 +74,7 @@ def test_one_process_plays_every_move_at_the_asked_rating() -> None:
 
 def test_a_crashed_process_is_replaced() -> None:
     opener = FakeOpener()
-    player = MaiaPlayer(opener)
+    player = rated_player(opener)
     player.choose_move(chess.Board(), 1500)
     opener.opened[0].crashed = True
 
@@ -79,7 +87,7 @@ def test_a_crashed_process_is_replaced() -> None:
 
 def test_moves_take_turns() -> None:
     opener = FakeOpener()
-    player = MaiaPlayer(opener)
+    player = rated_player(opener)
     player.choose_move(chess.Board(), 1500)
     engine = opener.opened[0]
     engine.seconds_per_move = 0.05
@@ -96,9 +104,9 @@ def test_moves_take_turns() -> None:
     assert engine.most_playing_at_once == 1
 
 
-def test_an_illegal_move_from_maia_is_an_error() -> None:
+def test_an_illegal_move_from_the_engine_is_an_error() -> None:
     opener = FakeOpener()
-    player = MaiaPlayer(opener)
+    player = rated_player(opener)
     player.choose_move(chess.Board(), 1500)
     opener.opened[0].reply = chess.Move.from_uci("e2e5")
 
@@ -108,7 +116,7 @@ def test_an_illegal_move_from_maia_is_an_error() -> None:
 
 def test_close_stops_the_process_and_the_next_move_starts_one() -> None:
     opener = FakeOpener()
-    player = MaiaPlayer(opener)
+    player = rated_player(opener)
     player.choose_move(chess.Board(), 1500)
 
     player.close()
@@ -141,8 +149,47 @@ def test_play_starts_maia_with_a_new_seed_each_time(
     assert seeds[0] != seeds[1]
 
 
+def test_an_unrated_engine_is_never_configured() -> None:
+    opener = FakeOpener()
+    player = EnginePlayer(opener, chess.engine.Limit(time=0.1), rating_option=None)
+
+    player.choose_move(chess.Board(), None)
+
+    assert opener.opened[0].options == {}
+
+
+def test_a_rating_must_match_whether_the_engine_takes_one() -> None:
+    rated = rated_player(FakeOpener())
+    unrated = EnginePlayer(
+        FakeOpener(), chess.engine.Limit(time=0.1), rating_option=None
+    )
+
+    with pytest.raises(ValueError):
+        rated.choose_move(chess.Board(), None)
+    with pytest.raises(ValueError):
+        unrated.choose_move(chess.Board(), 1500)
+
+
+def test_real_stockfish_plays_a_legal_move() -> None:
+    player = EnginePlayer(
+        open_stockfish_for_play, chess.engine.Limit(nodes=1000), rating_option=None
+    )
+    board = chess.Board()
+    board.push_san("e4")
+    try:
+        move = player.choose_move(board, None)
+    except engines.EngineNotFoundError:
+        pytest.skip("Stockfish isn't installed. Run brew install stockfish.")
+    finally:
+        player.close()
+
+    assert board.is_legal(move)
+
+
 def test_real_maia_plays_a_legal_move() -> None:
-    player = MaiaPlayer()
+    player = EnginePlayer(
+        open_maia_for_play, chess.engine.Limit(nodes=1), rating_option="Elo"
+    )
     board = chess.Board()
     board.push_san("e4")
     try:

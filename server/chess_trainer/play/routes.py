@@ -2,7 +2,7 @@ import logging
 import random
 import sqlite3
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from typing import Annotated, Literal
 
@@ -32,15 +32,17 @@ from chess_trainer.play.game import (
     add_move,
     clock_after_move,
     has_moved,
+    is_usual_start,
     new_game,
     parse_time_control,
     read_pgn,
     remaining_clocks,
     result_header,
     rules_ending,
+    start_board,
     timeout_ending,
 )
-from chess_trainer.play.maia import MoveChooser, maia_player
+from chess_trainer.play.players import MoveChooser, maia_player, stockfish_player
 
 logger = logging.getLogger(__name__)
 
@@ -49,19 +51,34 @@ router = APIRouter(prefix="/play")
 Connection = Annotated[sqlite3.Connection, Depends(get_connection)]
 
 
-def get_maia() -> MoveChooser:
-    return maia_player
+Opponent = Literal["maia", "stockfish"]
+
+OPPONENT_NAMES: dict[Opponent, str] = {"maia": "Maia", "stockfish": "Stockfish"}
+
+# How bot_game's engine column names each opponent. Review's game list reads
+# these names too.
+ENGINE_NAMES: dict[Opponent, str] = {
+    "maia": engines.MAIA_MODEL,
+    "stockfish": "stockfish",
+}
 
 
-Maia = Annotated[MoveChooser, Depends(get_maia)]
+def get_players() -> Mapping[Opponent, MoveChooser]:
+    return {"maia": maia_player, "stockfish": stockfish_player}
+
+
+Players = Annotated[Mapping[Opponent, MoveChooser], Depends(get_players)]
 
 
 class StartRequest(BaseModel):
-    # On the Lichess scale.
-    rating: int = Field(ge=LOWEST_SETTING, le=HIGHEST_SETTING)
+    opponent: Opponent = "maia"
+    # On the Lichess scale. Maia needs one. Stockfish always plays its best.
+    rating: int | None = Field(default=None, ge=LOWEST_SETTING, le=HIGHEST_SETTING)
     color: Literal["white", "black", "random"]
     # Such as 600 or 900+10. Null for no clock.
     time_control: str | None = Field(default=None, pattern=f"^{TIME_CONTROL_PATTERN}$")
+    # The position to start from. Null for the usual start.
+    fen: str | None = None
 
 
 class MoveRequest(BaseModel):
@@ -90,6 +107,8 @@ class BotGame(BaseModel):
     id: int
     engine: str
     engine_rating: int | None
+    # Such as "Maia 1500" or "Stockfish".
+    opponent: str
     color: Color
     time_control: str | None
     start_fen: str
@@ -109,6 +128,9 @@ class FinishedGame(BaseModel):
     id: int
     engine: str
     engine_rating: int | None
+    opponent: str
+    # True when the game started from a set position.
+    from_position: bool
     color: Color
     time_control: str | None
     started_at: int
@@ -138,6 +160,16 @@ class MaiaLevel(BaseModel):
     training_rating: int
 
 
+def opponent_of(record: store.GameRecord) -> Opponent:
+    # Every other engine name is a Maia model.
+    return "stockfish" if record.engine == ENGINE_NAMES["stockfish"] else "maia"
+
+
+def opponent_label(record: store.GameRecord) -> str:
+    name = OPPONENT_NAMES[opponent_of(record)]
+    return name if record.engine_rating is None else f"{name} {record.engine_rating}"
+
+
 def game_response(record: store.GameRecord) -> BotGame:
     game = read_pgn(record.pgn)
     board = game.board()
@@ -160,7 +192,10 @@ def game_response(record: store.GameRecord) -> BotGame:
             white_ms=remaining[chess.WHITE], black_ms=remaining[chess.BLACK]
         )
     return BotGame(
-        **record.model_dump(),
+        # The record's start_fen is null for the usual start. The page always
+        # gets the FEN.
+        **record.model_dump(exclude={"start_fen"}),
+        opponent=opponent_label(record),
         start_fen=start_fen,
         fen=board.fen(),
         moves=moves,
@@ -191,29 +226,30 @@ def time_control_of(record: store.GameRecord) -> TimeControl | None:
 
 
 @contextmanager
-def maia_errors() -> Iterator[None]:
-    """Turn Maia failures into HTTP errors the web app can show."""
+def engine_errors(name: str) -> Iterator[None]:
+    """Turn engine failures into HTTP errors the web app can show."""
     try:
         yield
     except engines.EngineNotFoundError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
     except chess.engine.EngineError as error:
-        logger.exception("Maia failed to move")
+        logger.exception("%s failed to move", name)
         raise HTTPException(
-            status_code=503, detail="Maia stopped unexpectedly. Try again."
+            status_code=503, detail=f"{name} stopped unexpectedly. Try again."
         ) from error
 
 
-def play_maia_move(
-    maia: MoveChooser,
+def play_engine_move(
+    player: MoveChooser,
+    name: str,
     game: chess.pgn.Game,
     board: chess.Board,
-    rating: int,
+    rating: int | None,
     time_control: TimeControl | None,
 ) -> None:
     started = time.monotonic()
-    with maia_errors():
-        move = maia.choose_move(board, rating)
+    with engine_errors(name):
+        move = player.choose_move(board, rating)
     used_ms = round((time.monotonic() - started) * 1000)
     clock_ms = None
     if time_control is not None:
@@ -240,7 +276,11 @@ def save(
 @router.get("/games")
 def list_finished_games(connection: Connection) -> list[FinishedGame]:
     return [
-        FinishedGame.model_validate(record.model_dump())
+        FinishedGame(
+            **record.model_dump(exclude={"pgn", "start_fen"}),
+            opponent=opponent_label(record),
+            from_position=record.start_fen is not None,
+        )
         for record in store.finished_games(connection, FINISHED_GAME_LIMIT)
     ]
 
@@ -271,46 +311,65 @@ def get_game(game_id: int, connection: Connection) -> BotGame:
 
 
 @router.post("/games")
-def start_game(request: StartRequest, connection: Connection, maia: Maia) -> BotGame:
+def start_game(
+    request: StartRequest, connection: Connection, players: Players
+) -> BotGame:
     in_progress = "Finish or resign the game in progress first."
     if store.game_in_progress(connection) is not None:
         raise HTTPException(status_code=409, detail=in_progress)
+    rating = request.rating if request.opponent == "maia" else None
+    if request.opponent == "maia" and rating is None:
+        raise HTTPException(status_code=400, detail="Pick a rating for Maia.")
+    try:
+        start = start_board(request.fen)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from None
     color = random.choice(list(COLORS)) if request.color == "random" else request.color
     my_color = COLORS[color]
     started_at = int(time.time())
-    game = new_game(my_color, request.rating, request.time_control, started_at)
+    name = OPPONENT_NAMES[request.opponent]
+    game = new_game(start, my_color, name, rating, request.time_control, started_at)
     board = game.board()
+    ending = None
     if board.turn != my_color:
         time_control = None
         if request.time_control is not None:
             time_control = parse_time_control(request.time_control)
-        play_maia_move(maia, game, board, request.rating, time_control)
+        player = players[request.opponent]
+        play_engine_move(player, name, game, board, rating, time_control)
+        # From a set position, the opponent's first move can end the game.
+        ending = rules_ending(board, my_color)
     try:
         game_id = store.insert_game(
             connection,
-            engine=engines.MAIA_MODEL,
-            engine_rating=request.rating,
+            engine=ENGINE_NAMES[request.opponent],
+            engine_rating=rating,
             color=color,
             time_control=request.time_control,
             started_at=started_at,
             pgn=str(game),
+            start_fen=None if is_usual_start(start) else start.fen(),
         )
     except store.GameInProgressError as error:
         raise HTTPException(status_code=409, detail=in_progress) from error
+    if ending is not None:
+        return save(connection, game_id, game, ending, my_color)
     return game_response(find_game(connection, game_id))
 
 
 @router.post("/games/{game_id}/moves")
 def play_move(
-    game_id: int, request: MoveRequest, connection: Connection, maia: Maia
+    game_id: int, request: MoveRequest, connection: Connection, players: Players
 ) -> BotGame:
-    """Plays my move and Maia's reply. Nothing is saved unless both work."""
+    """Plays my move and the engine's reply. Nothing is saved unless both work."""
     record = find_game_in_progress(connection, game_id)
     game = read_pgn(record.pgn)
     board = game.end().board()
     my_color = COLORS[record.color]
+    opponent = opponent_of(record)
+    name = OPPONENT_NAMES[opponent]
     if board.turn != my_color:
-        raise HTTPException(status_code=409, detail="It's Maia's turn.")
+        raise HTTPException(status_code=409, detail=f"It's {name}'s turn.")
     try:
         move = chess.Move.from_uci(request.uci)
     except ValueError:
@@ -338,9 +397,8 @@ def play_move(
 
     ending = rules_ending(board, my_color)
     if ending is None:
-        # Games against Maia always store the rating it plays at.
-        assert record.engine_rating is not None
-        play_maia_move(maia, game, board, record.engine_rating, time_control)
+        player = players[opponent]
+        play_engine_move(player, name, game, board, record.engine_rating, time_control)
         ending = rules_ending(board, my_color)
     return save(connection, record.id, game, ending, my_color)
 

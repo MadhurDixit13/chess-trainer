@@ -8,7 +8,8 @@ from chess_trainer.play.game import Color, Result
 
 GameSource = Literal["chesscom", "bot"]
 
-# Chess.com's time classes, plus "maia" for games played on the Play page.
+# Chess.com's time classes, plus "maia" for games played on the Play page,
+# against Maia or Stockfish.
 GameKind = Literal["rapid", "blitz", "bullet", "daily", "maia", "all"]
 
 
@@ -83,9 +84,11 @@ _GAMES_SQL = """
     -- Null for any account. Only the connected account's games are kept.
     WHERE :username IS NULL OR game.username = :username
     UNION ALL
+    -- The engine names are play.routes.ENGINE_NAMES. The rest are Maia models.
     SELECT 'bot', CAST(game.id AS TEXT), 'maia', game.ended_at,
         game.time_control, game.color, game.result, game.result_reason, NULL,
-        'Maia', game.engine_rating, NULL, game.pgn,
+        CASE game.engine WHEN 'stockfish' THEN 'Stockfish' ELSE 'Maia' END,
+        game.engine_rating, NULL, game.pgn,
         review.id, review.finished_at, review.error, review.white_accuracy,
         review.black_accuracy
     FROM bot_game AS game

@@ -18,20 +18,20 @@ from chess_trainer.play.game import (
     parse_time_control,
     timeout_ending,
 )
-from chess_trainer.play.routes import get_maia
+from chess_trainer.play.routes import get_players
 
 Message = dict[str, Any]
 
 
-class ScriptedMaia:
+class ScriptedEngine:
     """Plays the moves it's given in order, then the first legal move."""
 
     def __init__(self) -> None:
         self.moves: list[str] = []
-        self.ratings: list[int] = []
+        self.ratings: list[int | None] = []
         self.failure: Exception | None = None
 
-    def choose_move(self, board: chess.Board, rating: int) -> chess.Move:
+    def choose_move(self, board: chess.Board, rating: int | None) -> chess.Move:
         if self.failure is not None:
             raise self.failure
         self.ratings.append(rating)
@@ -41,13 +41,21 @@ class ScriptedMaia:
 
 
 @pytest.fixture
-def maia() -> ScriptedMaia:
-    return ScriptedMaia()
+def maia() -> ScriptedEngine:
+    return ScriptedEngine()
 
 
 @pytest.fixture
-def play(api_client: TestClient, maia: ScriptedMaia) -> TestClient:
-    app.dependency_overrides[get_maia] = lambda: maia
+def stockfish() -> ScriptedEngine:
+    return ScriptedEngine()
+
+
+@pytest.fixture
+def play(
+    api_client: TestClient, maia: ScriptedEngine, stockfish: ScriptedEngine
+) -> TestClient:
+    players = {"maia": maia, "stockfish": stockfish}
+    app.dependency_overrides[get_players] = lambda: players
     return api_client
 
 
@@ -55,11 +63,19 @@ def start(
     client: TestClient,
     color: str = "white",
     time_control: str | None = "600",
-    rating: int = 1500,
+    rating: int | None = 1500,
+    opponent: str = "maia",
+    fen: str | None = None,
 ) -> Message:
     response = client.post(
         "/api/play/games",
-        json={"rating": rating, "color": color, "time_control": time_control},
+        json={
+            "opponent": opponent,
+            "rating": rating,
+            "color": color,
+            "time_control": time_control,
+            "fen": fen,
+        },
     )
     assert response.status_code == 200, response.text
     game: Message = response.json()
@@ -100,7 +116,9 @@ def test_time_control_reads_chesscom_format() -> None:
             parse_time_control(text)
 
 
-def test_start_as_white_waits_for_my_move(play: TestClient, maia: ScriptedMaia) -> None:
+def test_start_as_white_waits_for_my_move(
+    play: TestClient, maia: ScriptedEngine
+) -> None:
     game = start(play, "white", "600")
 
     assert game["moves"] == []
@@ -113,7 +131,7 @@ def test_start_as_white_waits_for_my_move(play: TestClient, maia: ScriptedMaia) 
 
 
 def test_maia_moves_first_when_i_play_black(
-    play: TestClient, maia: ScriptedMaia
+    play: TestClient, maia: ScriptedEngine
 ) -> None:
     maia.moves = ["e2e4"]
 
@@ -125,7 +143,7 @@ def test_maia_moves_first_when_i_play_black(
 
 
 def test_my_move_and_maia_reply_are_saved_with_clocks(
-    play: TestClient, maia: ScriptedMaia
+    play: TestClient, maia: ScriptedEngine
 ) -> None:
     maia.moves = ["e7e5"]
     game = start(play, "white", "600")
@@ -207,7 +225,7 @@ def test_database_refuses_a_second_game_in_progress(
 
 
 def test_my_checkmate_ends_the_game_without_asking_maia(
-    play: TestClient, maia: ScriptedMaia
+    play: TestClient, maia: ScriptedEngine
 ) -> None:
     # Scholar's mate: 1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7#
     maia.moves = ["e7e5", "b8c6", "g8f6"]
@@ -223,7 +241,7 @@ def test_my_checkmate_ends_the_game_without_asking_maia(
     assert current(play) is None
 
 
-def test_maia_checkmating_me_is_a_loss(play: TestClient, maia: ScriptedMaia) -> None:
+def test_maia_checkmating_me_is_a_loss(play: TestClient, maia: ScriptedEngine) -> None:
     # Fool's mate: 1. f3 e5 2. g4 Qh4#
     maia.moves = ["e7e5", "d8h4"]
     game = start(play, "white", None)
@@ -235,7 +253,7 @@ def test_maia_checkmating_me_is_a_loss(play: TestClient, maia: ScriptedMaia) -> 
 
 
 def test_repetition_draws_only_once_the_position_repeats(
-    play: TestClient, maia: ScriptedMaia
+    play: TestClient, maia: ScriptedEngine
 ) -> None:
     # The starting position comes back after Black's second and fourth moves.
     # After my fourth move, Black could repeat it a third time, which a draw
@@ -284,6 +302,7 @@ def add_finished_game(
     result: Result,
     time_control: str | None = "600",
     engine: str = engines.MAIA_MODEL,
+    start_fen: str | None = None,
 ) -> None:
     game_id = store.insert_game(
         connection,
@@ -293,6 +312,7 @@ def add_finished_game(
         time_control=time_control,
         started_at=1_800_000_000,
         pgn=str(chess.pgn.Game()),
+        start_fen=start_fen,
     )
     ending = Ending(result, "resigned" if result == "loss" else "checkmated")
     store.save_game(connection, game_id, "*", ending, 1_800_000_000 + game_id)
@@ -317,6 +337,7 @@ def test_maia_level_counts_only_finished_timed_games_against_this_maia(
     add_finished_game(connection, 1500, "win", time_control="900+10")
     add_finished_game(connection, 1500, "loss", time_control=None)
     add_finished_game(connection, 1500, "loss", engine="maia3-23m")
+    add_finished_game(connection, 1500, "loss", start_fen=KING_AND_PAWN)
     start(play, rating=2000)
 
     level = play.get("/api/play/maia-level").json()
@@ -408,7 +429,7 @@ def test_abort_after_my_move_is_refused(play: TestClient) -> None:
     assert response.json()["detail"] == "You've already moved, so resign instead."
 
 
-def test_maia_failing_saves_nothing(play: TestClient, maia: ScriptedMaia) -> None:
+def test_maia_failing_saves_nothing(play: TestClient, maia: ScriptedEngine) -> None:
     game = start(play, "white", None)
     maia.failure = chess.engine.EngineError("crashed")
 
@@ -420,7 +441,7 @@ def test_maia_failing_saves_nothing(play: TestClient, maia: ScriptedMaia) -> Non
 
 
 def test_missing_maia_weights_say_how_to_fix_it(
-    play: TestClient, maia: ScriptedMaia
+    play: TestClient, maia: ScriptedEngine
 ) -> None:
     maia.failure = engines.EngineNotFoundError("run: uv run maia3-cache")
 
@@ -435,3 +456,134 @@ def test_start_refuses_a_rating_maia_cannot_play(play: TestClient) -> None:
     response = play.post("/api/play/games", json={"rating": 3000, "color": "white"})
 
     assert response.status_code == 422
+
+
+# King and pawn against king, White to move. Checked with python-chess.
+KING_AND_PAWN = "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1"
+
+# White to move mates with Ra8. Checked with python-chess.
+BACK_RANK_MATE_IN_ONE = "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1"
+
+
+def test_a_game_can_start_from_a_position(play: TestClient) -> None:
+    game = start(play, "white", None, fen=KING_AND_PAWN)
+
+    assert game["start_fen"] == KING_AND_PAWN
+    assert game["fen"] == KING_AND_PAWN
+    assert '[FEN "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1"]' in game["pgn"]
+    assert '[SetUp "1"]' in game["pgn"]
+
+    after = move(play, game, "e2e4").json()
+
+    assert sans(after)[0] == "e4"
+
+
+def test_the_engine_moves_first_when_the_position_has_it_to_move(
+    play: TestClient, maia: ScriptedEngine
+) -> None:
+    maia.moves = ["e1d2"]
+
+    game = start(play, "black", None, fen=KING_AND_PAWN)
+
+    assert sans(game) == ["Kd2"]
+    assert game["start_fen"] == KING_AND_PAWN
+
+
+def test_the_usual_start_sent_as_a_fen_is_a_normal_game(
+    play: TestClient, connection: sqlite3.Connection
+) -> None:
+    game = start(play, fen=chess.STARTING_FEN)
+
+    assert "SetUp" not in game["pgn"]
+    record = store.load_game(connection, game["id"])
+    assert record is not None and record.start_fen is None
+
+
+def test_an_engine_mate_on_its_first_move_ends_the_game(
+    play: TestClient, stockfish: ScriptedEngine
+) -> None:
+    stockfish.moves = ["a1a8"]
+
+    game = start(
+        play,
+        "black",
+        None,
+        rating=None,
+        opponent="stockfish",
+        fen=BACK_RANK_MATE_IN_ONE,
+    )
+
+    assert sans(game) == ["Ra8#"]
+    assert (game["result"], game["result_reason"]) == ("loss", "checkmated")
+    assert '[Result "1-0"]' in game["pgn"]
+    assert current(play) is None
+
+
+@pytest.mark.parametrize(
+    ("fen", "detail"),
+    [
+        ("nonsense", "That FEN isn't a chess position."),
+        # Black is in check with White to move.
+        (
+            "k7/8/8/8/8/8/8/R3K3 w - - 0 1",
+            "That position can't come up in a real game.",
+        ),
+        # Two bare kings can't checkmate.
+        ("8/8/8/8/8/8/8/K6k w - - 0 1", "The game is already over in that position."),
+    ],
+)
+def test_start_refuses_a_position_that_cannot_be_played(
+    play: TestClient, fen: str, detail: str
+) -> None:
+    response = play.post(
+        "/api/play/games",
+        json={"rating": 1500, "color": "white", "fen": fen},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == detail
+    assert current(play) is None
+
+
+def test_stockfish_plays_without_a_rating(
+    play: TestClient, maia: ScriptedEngine, stockfish: ScriptedEngine
+) -> None:
+    stockfish.moves = ["e7e5"]
+    game = start(play, "white", None, rating=None, opponent="stockfish")
+
+    after = move(play, game, "e2e4").json()
+
+    assert sans(after) == ["e4", "e5"]
+    assert after["engine"] == "stockfish"
+    assert after["engine_rating"] is None
+    assert after["opponent"] == "Stockfish"
+    assert '[Black "Stockfish"]' in after["pgn"]
+    assert stockfish.ratings == [None]
+    assert maia.ratings == []
+
+
+def test_stockfish_ignores_a_rating(play: TestClient) -> None:
+    game = start(play, "white", None, rating=1500, opponent="stockfish")
+
+    assert game["engine_rating"] is None
+
+
+def test_maia_needs_a_rating(play: TestClient) -> None:
+    response = play.post("/api/play/games", json={"color": "white"})
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Pick a rating for Maia."
+
+
+def test_finished_games_say_who_played_and_from_where(play: TestClient) -> None:
+    game = start(play, "white", None, rating=None, opponent="stockfish")
+    play.post(f"/api/play/games/{game['id']}/end", json={"reason": "resigned"})
+    game = start(play, "white", None, fen=KING_AND_PAWN)
+    play.post(f"/api/play/games/{game['id']}/end", json={"reason": "resigned"})
+
+    listed = play.get("/api/play/games").json()
+
+    assert [(game["opponent"], game["from_position"]) for game in listed] == [
+        ("Maia 1500", True),
+        ("Stockfish", False),
+    ]

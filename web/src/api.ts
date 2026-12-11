@@ -160,8 +160,8 @@ export function liveAnalysisUrl(): string {
   return `${protocol}//${window.location.host}/api/analysis/live`
 }
 
-// Games against Maia. The server keeps the game in progress, so a reload
-// picks it up again. The types match server/chess_trainer/play/routes.py.
+// Games against Maia or Stockfish. The server keeps the game in progress, so a
+// reload picks it up again. The types match server/chess_trainer/play/routes.py.
 
 export type PlayerColor = 'white' | 'black'
 
@@ -176,6 +176,8 @@ export type BotGame = {
   id: number
   engine: string
   engine_rating: number | null
+  // Such as "Maia 1500" or "Stockfish".
+  opponent: string
   color: PlayerColor
   // Chess.com's format, such as 600 or 900+10. Null for no clock.
   time_control: string | null
@@ -192,20 +194,34 @@ export type BotGame = {
   pgn: string
 }
 
+export type Opponent = 'maia' | 'stockfish'
+
 export type BotGameSettings = {
-  rating: number
+  opponent: Opponent
+  // Maia's rating. Null for Stockfish, which always plays its best.
+  rating: number | null
   color: PlayerColor | 'random'
   time_control: string | null
+  // The position to start from. Null for the usual start.
+  fen: string | null
 }
 
 // A finished game without its moves, for the list of past games.
 export type FinishedBotGame = Pick<
   BotGame,
-  'id' | 'engine' | 'engine_rating' | 'color' | 'time_control' | 'started_at'
+  | 'id'
+  | 'engine'
+  | 'engine_rating'
+  | 'opponent'
+  | 'color'
+  | 'time_control'
+  | 'started_at'
 > & {
   ended_at: number
   result: NonNullable<BotGame['result']>
   result_reason: string
+  // True when the game started from a set position.
+  from_position: boolean
 }
 
 // The newest 50 finished games first.
@@ -240,7 +256,7 @@ export function startBotGame(settings: BotGameSettings): Promise<BotGame> {
   })
 }
 
-// Sends my move and returns the game after Maia's reply.
+// Sends my move and returns the game after the engine's reply.
 export function playBotMove(
   id: number,
   uci: string,

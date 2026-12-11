@@ -20,28 +20,40 @@ class GameRecord(BaseModel):
     result: Result | None
     result_reason: str | None
     pgn: str
+    # Null for the usual start.
+    start_fen: str | None
 
 
 def insert_game(
     connection: sqlite3.Connection,
     *,
     engine: str,
-    engine_rating: int,
+    engine_rating: int | None,
     color: Color,
     time_control: str | None,
     started_at: int,
     pgn: str,
+    start_fen: str | None = None,
 ) -> int:
     try:
         with connection:
             cursor = connection.execute(
                 """
                 INSERT INTO bot_game (
-                    engine, engine_rating, color, time_control, started_at, pgn
+                    engine, engine_rating, color, time_control, started_at, pgn,
+                    start_fen
                 )
-                VALUES (?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
-                (engine, engine_rating, color, time_control, started_at, pgn),
+                (
+                    engine,
+                    engine_rating,
+                    color,
+                    time_control,
+                    started_at,
+                    pgn,
+                    start_fen,
+                ),
             )
     except sqlite3.IntegrityError as error:
         if "bot_game_in_progress" in str(error):
@@ -76,12 +88,13 @@ def timed_results(
     connection: sqlite3.Connection, engine: str, limit: int
 ) -> list[tuple[int, Result]]:
     """The engine's rating and my result in my newest finished games with a
-    clock. Without one I can think as long as I like."""
+    clock. Without one I can think as long as I like. Games from a set position
+    don't count, since the position can favor either side."""
     rows = connection.execute(
         """
         SELECT engine_rating, result FROM bot_game
         WHERE engine = ? AND ended_at IS NOT NULL AND time_control IS NOT NULL
-            AND engine_rating IS NOT NULL
+            AND engine_rating IS NOT NULL AND start_fen IS NULL
         ORDER BY ended_at DESC, id DESC
         LIMIT ?
         """,

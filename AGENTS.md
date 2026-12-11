@@ -32,7 +32,7 @@ server/chess_trainer/   FastAPI app
   chesscom/             Chess.com client, game import, storage, routes
   puzzles/              builds data/puzzles.db
   openings/             builds data/openings.db; find_opening names a position
-  play/                 games against Maia, kept in data/app.db as PGN
+  play/                 games against Maia or Stockfish, kept in data/app.db as PGN
   lichess/              explorer and tablebase clients, cached in data/
   review/               game review: a Stockfish worker, Chess.com-style labels
 server/scripts/         scripts run by hand: python -m scripts.<name>

@@ -38,8 +38,8 @@ This file is the issue tracker. The plan behind it is in [PLAN.md](PLAN.md).
 | CT-008 | Board component (Chessground + chess.js) | done |
 | CT-009 | Analysis board with live Stockfish | done |
 | CT-010 | Play against Maia | done |
-| CT-011 | Calibrate Maia's rating against my Chess.com rapid | doing |
-| CT-012 | Play from any position | todo |
+| CT-011 | Calibrate Maia's rating against my Chess.com rapid | done |
+| CT-012 | Play from any position | done |
 
 ### M2: Puzzles
 
@@ -201,8 +201,11 @@ install` would otherwise fetch newer ones that play differently.
 ### CT-012: Play from any position
 
 From the analysis board or a lesson, start a game from the current position
-against Maia or Stockfish. Practicing a pawn structure or endgame against an
-opponent who plays like a human is how lessons stick.
+against Maia or Stockfish. Both link to the Play page as
+`#/play?fen=<FEN>&color=<my color>`, and Stockfish plays at full strength.
+These games don't count toward my Maia level, since the position can favor
+either side. Practicing a pawn structure or endgame against an opponent who
+plays like a human is how lessons stick.
 
 ### CT-013: Rated puzzle trainer with my own puzzle rating
 

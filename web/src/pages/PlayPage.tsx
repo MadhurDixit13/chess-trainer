@@ -1,4 +1,4 @@
-import type { Move } from 'chess.js'
+import { type Move, validateFen } from 'chess.js'
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
 import { MoveList } from '../analysis/MoveList.tsx'
 import {
@@ -11,11 +11,15 @@ import {
   fetchFinishedBotGames,
   fetchMaiaLevel,
   type MaiaLevel,
+  type Opponent,
+  type PlayerColor,
   playBotMove,
   startBotGame,
 } from '../api.ts'
 import { Board } from '../board/Board.tsx'
+import { positionStatus } from '../board/rules.ts'
 import { formatDate, messageOf } from '../format.ts'
+import { hashParam, useLocationHash } from '../location.ts'
 import {
   clockOf,
   formatClock,
@@ -23,11 +27,22 @@ import {
   timeControlLabel,
   useCountdown,
 } from '../play/clock.ts'
-import { haveMoved, isMyTurn, resultText, treeFromBotGame } from '../play/game.ts'
+import {
+  haveMoved,
+  isMyTurn,
+  resultText,
+  samePosition,
+  treeFromBotGame,
+} from '../play/game.ts'
 import { reviewHash } from '../review/review.ts'
 
 // Maia-3 plays from about 600 to 2600.
 const RATINGS = Array.from({ length: 21 }, (_, index) => 600 + index * 100)
+
+const OPPONENTS: { value: Opponent; label: string }[] = [
+  { value: 'maia', label: 'Maia' },
+  { value: 'stockfish', label: 'Stockfish' },
+]
 
 export function PlayPage() {
   const [game, setGame] = useState<BotGame | null>(null)
@@ -41,6 +56,15 @@ export function PlayPage() {
   const [pendingMove, setPendingMove] = useState<Move | null>(null)
   // An earlier position picked from the move list. Null shows the latest.
   const [viewId, setViewId] = useState<number | null>(null)
+  // A position to start from, as in #/play?fen=...&color=white from the
+  // analysis board. Without one, games start from the usual position.
+  const hash = useLocationHash()
+  const fenParam = hashParam(hash, 'fen')
+  const fenCheck = fenParam === null ? null : validateFen(fenParam)
+  const startFen = fenCheck?.ok ? fenParam : null
+  const colorParam = hashParam(hash, 'color')
+  const startColor =
+    colorParam === 'white' || colorParam === 'black' ? colorParam : null
 
   function receive(next: BotGame | null) {
     setGame(next)
@@ -146,8 +170,18 @@ export function PlayPage() {
   if (game === null || tree === null) {
     return (
       <section>
+        {fenCheck && !fenCheck.ok && (
+          <p className="error">
+            The position in this link isn't valid, so games start from the usual
+            position.
+          </p>
+        )}
         <GameSetup
+          // A new position in the URL starts the form over.
+          key={startFen ?? 'usual start'}
           busy={waiting}
+          startFen={startFen}
+          startColor={startColor}
           onStart={(settings) => void send(() => startBotGame(settings))}
         />
         {error && <p className="error">{error}</p>}
@@ -161,17 +195,20 @@ export function PlayPage() {
   const node = tree[shownId]
   const shownMove = viewId === null && pendingMove ? pendingMove : node.move
   const canMove = myTurn && !waiting && viewId === null
-  const maiaColor = game.color === 'white' ? 'black' : 'white'
+  const opponentColor = game.color === 'white' ? 'black' : 'white'
   const ending = resultText(game)
   let status = ending ?? 'Your move.'
-  if (pendingMove) status = 'Maia is thinking…'
+  if (pendingMove) status = `${game.opponent} is thinking…`
+  // The link asked for a position, but another game is still going.
+  const positionWaits =
+    playing && startFen !== null && !samePosition(game.start_fen, startFen)
 
   return (
     <section className="play-page">
       <div className="play-board">
         <Clock
-          name={`Maia ${game.engine_rating ?? ''}`}
-          milliseconds={clocks ? clockOf(clocks, maiaColor) : null}
+          name={game.opponent}
+          milliseconds={clocks ? clockOf(clocks, opponentColor) : null}
           running={false}
         />
         <Board
@@ -194,6 +231,11 @@ export function PlayPage() {
         <p className="muted">
           {game.time_control ? timeControlLabel(game.time_control) : 'No clock'}
         </p>
+        {positionWaits && (
+          <p className="muted">
+            Finish or resign this game to play from the position you picked.
+          </p>
+        )}
         {playing ? (
           <div className="board-buttons">
             {!haveMoved(game) && (
@@ -295,7 +337,12 @@ function PastGames() {
           {games.map((game) => (
             <tr key={game.id}>
               <td>{formatDate(game.ended_at)}</td>
-              <td>Maia {game.engine_rating}</td>
+              <td>
+                {game.opponent}
+                {game.from_position && (
+                  <span className="muted"> · from a position</span>
+                )}
+              </td>
               <td>{game.color === 'white' ? 'White' : 'Black'}</td>
               <td>
                 {game.time_control ? timeControlLabel(game.time_control) : 'None'}
@@ -316,15 +363,27 @@ function PastGames() {
 
 type GameSetupProps = {
   busy: boolean
+  // Null for the usual start.
+  startFen: string | null
+  // The side the link suggests I play. Null leaves it to the form.
+  startColor: PlayerColor | null
   onStart: (settings: BotGameSettings) => void
 }
 
-function GameSetup({ busy, onStart }: GameSetupProps) {
+function GameSetup({ busy, startFen, startColor, onStart }: GameSetupProps) {
+  const [opponent, setOpponent] = useState<Opponent>('maia')
   // Null until I pick one, so the even setting can fill it in once it loads.
   const [pickedRating, setPickedRating] = useState<number | null>(null)
   const [level, setLevel] = useState<MaiaLevel | null>(null)
-  const [color, setColor] = useState<BotGameSettings['color']>('white')
-  const [timeControl, setTimeControl] = useState<string | null>('600')
+  // From a position, I play the side the link names, or else the side to move.
+  const [color, setColor] = useState<BotGameSettings['color']>(() => {
+    if (startColor) return startColor
+    return startFen?.split(' ')[1] === 'b' ? 'black' : 'white'
+  })
+  // Practice from a position is untimed unless I pick a clock.
+  const [timeControl, setTimeControl] = useState<string | null>(
+    startFen ? null : '600',
+  )
   const rating = pickedRating ?? level?.even_rating ?? 1500
 
   // Fetched each time the setup shows, so a game just finished counts.
@@ -343,26 +402,66 @@ function GameSetup({ busy, onStart }: GameSetupProps) {
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    onStart({ rating, color, time_control: timeControl })
+    onStart({
+      opponent,
+      rating: opponent === 'maia' ? rating : null,
+      color,
+      time_control: timeControl,
+      fen: startFen,
+    })
   }
 
   return (
     <form className="play-setup" onSubmit={submit}>
-      <h2>Play Maia</h2>
-      <label>
-        Maia's rating{' '}
-        <select
-          value={rating}
-          onChange={(event) => setPickedRating(Number(event.target.value))}
-        >
-          {RATINGS.map((value) => (
-            <option key={value} value={value}>
-              {value}
-            </option>
-          ))}
-        </select>
-      </label>
-      {level && <MaiaLevelNote level={level} onPick={setPickedRating} />}
+      <h2>{startFen ? 'Play from this position' : 'New game'}</h2>
+      {startFen && (
+        <div>
+          <div className="setup-board">
+            <Board fen={startFen} orientation={color === 'black' ? 'black' : 'white'} />
+          </div>
+          <p className="muted">
+            {positionStatus(startFen)}{' '}
+            <a href="#/play">Play from the usual start instead</a>
+          </p>
+        </div>
+      )}
+      <fieldset>
+        <legend>Opponent</legend>
+        {OPPONENTS.map((choice) => (
+          <label key={choice.value}>
+            <input
+              type="radio"
+              name="opponent"
+              checked={opponent === choice.value}
+              onChange={() => setOpponent(choice.value)}
+            />{' '}
+            {choice.label}
+          </label>
+        ))}
+      </fieldset>
+      {opponent === 'maia' ? (
+        <>
+          <label>
+            Maia's rating{' '}
+            <select
+              value={rating}
+              onChange={(event) => setPickedRating(Number(event.target.value))}
+            >
+              {RATINGS.map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+          </label>
+          {level && <MaiaLevelNote level={level} onPick={setPickedRating} />}
+        </>
+      ) : (
+        <p className="muted">
+          Stockfish plays at full strength, far beyond any human. Use it to test
+          whether a position holds against the best defense.
+        </p>
+      )}
       <fieldset>
         <legend>Your color</legend>
         {(['white', 'black', 'random'] as const).map((value) => (
@@ -395,10 +494,13 @@ function GameSetup({ busy, onStart }: GameSetupProps) {
           {busy ? 'Starting…' : 'Start game'}
         </button>
       </div>
-      <p className="muted">
-        Maia's ratings are on the Lichess scale, not Chess.com's. Its first move
-        after the server starts takes a second while it loads.
-      </p>
+      {opponent === 'maia' && (
+        <p className="muted">
+          Maia's ratings are on the Lichess scale, not Chess.com's. Its first move
+          after the server starts takes a second while it loads.
+          {startFen && " Games from a set position don't count toward your level."}
+        </p>
+      )}
     </form>
   )
 }
