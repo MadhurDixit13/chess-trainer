@@ -232,6 +232,32 @@ def test_the_worker_scores_every_position_and_labels_each_move(
     ]
 
 
+def test_a_finished_review_splits_accuracy_by_phase(
+    api_client: TestClient, connection: sqlite3.Connection, waker: WakeCounter
+) -> None:
+    game_id = add_bot_game(connection, SCHOLARS_MATE)
+    request_review(api_client, "bot", game_id)
+    worker_with(FakeStockfish(SCHOLARS_MATE_SCORES), connection).review_next(connection)
+
+    review = get_review(api_client, "bot", game_id)["review"]
+
+    # Seven moves never leave the opening, so its accuracy is the game's.
+    assert review["phases"] == [
+        {
+            "phase": "opening",
+            "my_accuracy": pytest.approx(review["my_accuracy"]),
+            "opponent_accuracy": pytest.approx(review["opponent_accuracy"]),
+        }
+    ]
+    # No Chess.com games are reviewed, so there's no line to read a rating off.
+    assert review["played_like"] == {
+        "me": None,
+        "opponent": None,
+        "games": 0,
+        "games_needed": 20,
+    }
+
+
 def test_a_cheap_mistake_in_a_decided_game_is_not_a_key_moment(
     api_client: TestClient, connection: sqlite3.Connection, waker: WakeCounter
 ) -> None:

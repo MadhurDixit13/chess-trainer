@@ -3,10 +3,13 @@ import { describe, expect, it } from 'vitest'
 import type { ReviewedMove, ReviewedPosition } from '../api.ts'
 import {
   analysisHash,
+  LABEL_ORDER,
+  labelBadge,
   labelCounts,
   labelsByPly,
   moveComment,
   positionEvaluation,
+  ratingText,
   resultLabel,
   reviewHash,
   winGraphPoints,
@@ -169,5 +172,46 @@ describe('hashes', () => {
 
     expect(reviewHash(game)).toBe('#/review?source=chesscom&game=a-b')
     expect(analysisHash(game, 14)).toBe('#/analysis?source=chesscom&game=a-b&ply=14')
+  })
+})
+
+describe('labelBadge', () => {
+  it('draws each label in its own color', () => {
+    for (const label of LABEL_ORDER) {
+      expect(labelBadge(label)).toContain(`var(--badge-${label})`)
+    }
+  })
+
+  it('writes the annotation symbol', () => {
+    expect(labelBadge('blunder')).toContain('>??</text>')
+    expect(labelBadge('inaccuracy')).toContain('>?!</text>')
+  })
+
+  it('draws a book instead of text for book moves', () => {
+    expect(labelBadge('book')).toContain('<path')
+    expect(labelBadge('book')).not.toContain('<text')
+  })
+})
+
+describe('ratingText', () => {
+  const estimate = {
+    rating: 1350,
+    low: 1100,
+    high: 1600,
+    above_range: false,
+    below_range: false,
+  }
+
+  it('gives the rating and its usual range', () => {
+    expect(ratingText(estimate)).toBe('about 1350, usually 1100–1600')
+  })
+
+  it('says when the estimate runs past the ratings it knows', () => {
+    expect(ratingText({ ...estimate, rating: 1650, above_range: true })).toBe(
+      'above 1650',
+    )
+    expect(ratingText({ ...estimate, rating: 420, below_range: true })).toBe(
+      'below 420',
+    )
   })
 })

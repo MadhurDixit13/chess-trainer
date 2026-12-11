@@ -7,17 +7,28 @@
   --ok: #1a7f37;
   --bad: #cf222e;
   --muted: #6b6375;
-  /* Review labels, dark enough to read on white. */
-  --brilliant: #0e7c7b;
-  --great: #2b62c2;
-  --best: #1a7f37;
-  --excellent: #2f7a33;
-  --good: #557a3a;
-  --book: #8a6a45;
-  --inaccuracy: #8f6b00;
-  --mistake: #c76a00;
-  --miss: #c2185b;
-  --blunder: #cf222e;
+  /* Review labels, dark enough to read on white. Badges on the board keep
+     these in the dark theme too, since the board looks the same in both. */
+  --badge-brilliant: #0e7c7b;
+  --badge-great: #2b62c2;
+  --badge-best: #1a7f37;
+  --badge-excellent: #2f7a33;
+  --badge-good: #557a3a;
+  --badge-book: #8a6a45;
+  --badge-inaccuracy: #8f6b00;
+  --badge-mistake: #c76a00;
+  --badge-miss: #c2185b;
+  --badge-blunder: #cf222e;
+  --brilliant: var(--badge-brilliant);
+  --great: var(--badge-great);
+  --best: var(--badge-best);
+  --excellent: var(--badge-excellent);
+  --good: var(--badge-good);
+  --book: var(--badge-book);
+  --inaccuracy: var(--badge-inaccuracy);
+  --mistake: var(--badge-mistake);
+  --miss: var(--badge-miss);
+  --blunder: var(--badge-blunder);
 
   font: 16px/1.5 system-ui, 'Segoe UI', Roboto, sans-serif;
   color-scheme: light dark;
@@ -559,24 +570,29 @@ button:disabled {
   gap: 8px;
 }
 
-.label-summary {
+.label-summary,
+.phase-accuracy {
   margin: 8px 0;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 }
 
 .label-summary th,
-.label-summary td {
+.label-summary td,
+.phase-accuracy th,
+.phase-accuracy td {
   padding: 0 0 0 16px;
   text-align: right;
 }
 
-.label-summary thead th {
+.label-summary thead th,
+.phase-accuracy thead th {
   color: var(--muted);
   font-weight: 500;
 }
 
-.label-summary th[scope='row'] {
+.label-summary th[scope='row'],
+.phase-accuracy th[scope='row'] {
   padding-left: 0;
   text-align: left;
   font-weight: 600;

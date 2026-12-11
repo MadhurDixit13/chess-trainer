@@ -15,8 +15,20 @@ from chess_trainer.openings.lookup import get_openings_connection
 from chess_trainer.play.game import COLORS, Color, Result
 from chess_trainer.review import store
 from chess_trainer.review.game import line_from, mainline_boards, stored_score
-from chess_trainer.review.judge import MateChange, white_win_percent
+from chess_trainer.review.game_rating import (
+    MIN_GAMES,
+    RatingEstimate,
+    estimate_rating,
+    fit_ratings,
+)
+from chess_trainer.review.judge import (
+    MateChange,
+    mean_accuracy,
+    weighted_moves,
+    white_win_percent,
+)
 from chess_trainer.review.labels import Label, book_move_count, label_moves
+from chess_trainer.review.phases import PHASES, Phase, divide
 from chess_trainer.review.store import GameKey, GameKind, GameSource
 from chess_trainer.review.worker import NODES, review_worker
 
@@ -88,6 +100,25 @@ class ReviewedMove(BaseModel):
     win_percent_drop: float
 
 
+class PhaseAccuracy(BaseModel):
+    phase: Phase
+    # Null when that side made no move in this phase.
+    my_accuracy: float | None
+    opponent_accuracy: float | None
+
+
+class PlayedLike(BaseModel):
+    """The Chess.com rapid rating each side's play looks like, our own estimate
+    from accuracy."""
+
+    # Both null until enough games are reviewed.
+    me: RatingEstimate | None
+    opponent: RatingEstimate | None
+    # My reviewed, rated rapid Chess.com games behind the estimate.
+    games: int
+    games_needed: int
+
+
 ReviewStatus = Literal["waiting", "reviewing", "done", "failed"]
 
 
@@ -105,6 +136,11 @@ class Review(BaseModel):
     moves: list[ReviewedMove]
     my_accuracy: float | None
     opponent_accuracy: float | None
+    # Each phase the game reached, in order. Empty until every position has
+    # a score.
+    phases: list[PhaseAccuracy]
+    # Null until the review is done.
+    played_like: PlayedLike | None
     # My costliest mistakes, misses and blunders, as plies in game order.
     key_moments: list[int]
 
@@ -161,6 +197,44 @@ def review_status(review: store.ReviewRecord, reviews_ahead: int) -> ReviewStatu
     return "waiting" if reviews_ahead > 0 else "reviewing"
 
 
+def phase_accuracies(
+    boards: list[chess.Board], white_win_percents: list[float], my_color: chess.Color
+) -> list[PhaseAccuracy]:
+    moves = weighted_moves(white_win_percents, boards[0].turn)
+    division = divide(boards)
+    phases: list[PhaseAccuracy] = []
+    for phase in PHASES:
+        # A move belongs to the phase of the position it was played in.
+        in_phase = [move for move in moves if division.phase_at(move.ply - 1) == phase]
+        if not in_phase:
+            continue
+        mine = [move for move in in_phase if move.mover == my_color]
+        theirs = [move for move in in_phase if move.mover != my_color]
+        phases.append(
+            PhaseAccuracy(
+                phase=phase,
+                my_accuracy=mean_accuracy(mine),
+                opponent_accuracy=mean_accuracy(theirs),
+            )
+        )
+    return phases
+
+
+def played_like(
+    connection: sqlite3.Connection, my_accuracy: float, opponent_accuracy: float
+) -> PlayedLike:
+    points, games = store.rated_rapid_accuracies(
+        connection, connected_username(connection)
+    )
+    fit = fit_ratings(points, games)
+    return PlayedLike(
+        me=None if fit is None else estimate_rating(fit, my_accuracy),
+        opponent=None if fit is None else estimate_rating(fit, opponent_accuracy),
+        games=games,
+        games_needed=MIN_GAMES,
+    )
+
+
 def build_review(
     connection: sqlite3.Connection,
     openings: sqlite3.Connection | None,
@@ -211,6 +285,12 @@ def build_review(
         chess.WHITE: review.white_accuracy,
         chess.BLACK: review.black_accuracy,
     }
+    my_accuracy = accuracies[my_color]
+    opponent_accuracy = accuracies[not my_color]
+    phases: list[PhaseAccuracy] = []
+    if len(stored) == len(boards):
+        win_percents = [white_win_percent(scores[ply]) for ply in range(len(boards))]
+        phases = phase_accuracies(boards, win_percents, my_color)
     reviews_ahead = store.reviews_ahead(connection, review.id)
     return Review(
         status=review_status(review, reviews_ahead),
@@ -221,8 +301,12 @@ def build_review(
         position_count=len(boards),
         positions=positions,
         moves=moves,
-        my_accuracy=accuracies[my_color],
-        opponent_accuracy=accuracies[not my_color],
+        my_accuracy=my_accuracy,
+        opponent_accuracy=opponent_accuracy,
+        phases=phases,
+        played_like=None
+        if my_accuracy is None or opponent_accuracy is None
+        else played_like(connection, my_accuracy, opponent_accuracy),
         key_moments=sorted(move.ply for move in worst),
     )
 

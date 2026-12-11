@@ -358,8 +358,43 @@ export type Review = {
   moves: ReviewedMove[]
   my_accuracy: number | null
   opponent_accuracy: number | null
+  // Each phase the game reached, in order. Empty until every position has a
+  // score.
+  phases: PhaseAccuracy[]
+  // Null until the review is done.
+  played_like: PlayedLike | null
   // My costliest mistakes, misses and blunders, as plies in game order.
   key_moments: number[]
+}
+
+export type Phase = 'opening' | 'middlegame' | 'endgame'
+
+export type PhaseAccuracy = {
+  phase: Phase
+  // Null when that side made no move in this phase.
+  my_accuracy: number | null
+  opponent_accuracy: number | null
+}
+
+export type RatingEstimate = {
+  rating: number
+  // Most players who play this accurately are rated in this range.
+  low: number
+  high: number
+  // The estimate reads past the ratings my games cover, so it stops there.
+  above_range: boolean
+  below_range: boolean
+}
+
+// The Chess.com rapid rating each side's play looks like, our own estimate
+// from accuracy.
+export type PlayedLike = {
+  // Both null until enough games are reviewed.
+  me: RatingEstimate | null
+  opponent: RatingEstimate | null
+  // My reviewed, rated rapid Chess.com games behind the estimate.
+  games: number
+  games_needed: number
 }
 
 export type GameReview = GameInfo & {

@@ -24,12 +24,18 @@ export type ArrowColor = 'green' | 'red' | 'blue' | 'yellow' | 'paleBlue'
 
 export type Arrow = { from: Square; to: Square; color?: ArrowColor }
 
+// A picture over one square, such as a review label's badge. `svg` draws in a
+// 100 by 100 box that covers the square. Chessground inserts it as HTML, so it
+// must never hold user input.
+export type SquareMark = { square: Square; svg: string }
+
 type BoardProps = {
   // chess.js throws on a bad FEN, so check outside input with validateFen.
   fen: string
   orientation?: Color
   lastMove?: [Square, Square]
   arrows?: Arrow[]
+  marks?: SquareMark[]
   // The side the user may move. 'both' means whichever side is to move.
   player?: Color | 'both'
   // Without it the board only shows the position.
@@ -45,6 +51,7 @@ export function Board({
   orientation = 'white',
   lastMove,
   arrows = [],
+  marks = [],
   player = 'both',
   onMove,
 }: BoardProps) {
@@ -122,11 +129,17 @@ export function Board({
         events: { after: handleBoardMove },
       },
       drawable: {
-        autoShapes: arrows.map((arrow) => ({
-          orig: arrow.from,
-          dest: arrow.to,
-          brush: arrow.color ?? 'green',
-        })),
+        autoShapes: [
+          ...arrows.map((arrow) => ({
+            orig: arrow.from,
+            dest: arrow.to,
+            brush: arrow.color ?? 'green',
+          })),
+          ...marks.map((mark) => ({
+            orig: mark.square,
+            customSvg: { html: mark.svg },
+          })),
+        ],
       },
     }
     // A FEN makes Chessground erase the user's arrows, so send one only when

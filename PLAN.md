@@ -206,6 +206,15 @@ About game review:
     up a forced mate, which doesn't leave the mover worse off than before.
 - Over 12 of my rapid games, about 2 moves a game were great, and none were
   brilliant once pieces already hanging stopped counting as sacrifices.
+- Phases follow Lichess's divider: the middlegame starts once few pieces are
+  left, a back rank thins out, or the two sides' pieces mix, and the endgame
+  once six or fewer pieces besides kings and pawns remain. A move belongs to
+  the phase of the position it was played in.
+- "Played like" is our own estimate, since Chess.com doesn't publish how its
+  game rating works. A straight line through accuracy and rating in my
+  reviewed, rated rapid Chess.com games, both players in each, reads a rating
+  off a game's accuracy. It needs 20 such games, and it shows the range where
+  most players with that accuracy are rated, since one game says little.
 - Scores are saved per position, and labels are worked out when a review is
   read, so changing a threshold never needs Stockfish again. Accuracy is saved
   when a review finishes, so lists of games can show it.

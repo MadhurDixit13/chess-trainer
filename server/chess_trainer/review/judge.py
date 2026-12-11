@@ -7,6 +7,7 @@ otherwise. Win percents run from 0 to 100.
 
 import math
 import statistics
+from dataclasses import dataclass
 from typing import Literal
 
 import chess
@@ -103,14 +104,24 @@ def move_accuracy(before: float, after: float) -> float:
     return max(0.0, min(100.0, raw + 1))
 
 
-def game_accuracy(
-    white_win_percents: list[float], first_mover: chess.Color
-) -> dict[chess.Color, float] | None:
-    """Each side's accuracy over a game, given White's win percent at each
-    position. None when a side made no move.
+@dataclass(frozen=True)
+class WeightedMove:
+    """One move's accuracy, and how much it counts toward a mean."""
 
-    Lichess averages two means. Moves in sharp stretches of the game weigh
-    more in the first. The second, a harmonic mean, punishes the worst moves.
+    # The position the move leads to. The first move leads to ply 1.
+    ply: int
+    mover: chess.Color
+    accuracy: float
+    weight: float
+
+
+def weighted_moves(
+    white_win_percents: list[float], first_mover: chess.Color
+) -> list[WeightedMove]:
+    """Each move's accuracy, given White's win percent at each position.
+
+    Moves in sharp stretches of the game weigh more: a move's weight is how
+    much the win percent swings in a window of positions around it.
     """
     count = len(white_win_percents)
     window_size = max(2, min(8, (count - 1) // 10))
@@ -120,10 +131,7 @@ def game_accuracy(
         white_win_percents[start : start + window_size]
         for start in range(count - window_size + 1)
     ]
-    weighted: dict[chess.Color, list[tuple[float, float]]] = {
-        chess.WHITE: [],
-        chess.BLACK: [],
-    }
+    moves: list[WeightedMove] = []
     for index, window in enumerate(windows):
         before = white_win_percents[index]
         after = white_win_percents[index + 1]
@@ -131,17 +139,37 @@ def game_accuracy(
         if mover == chess.BLACK:
             before, after = 100 - before, 100 - after
         weight = max(0.5, min(12.0, statistics.pstdev(window)))
-        weighted[mover].append((move_accuracy(before, after), weight))
+        moves.append(
+            WeightedMove(index + 1, mover, move_accuracy(before, after), weight)
+        )
+    return moves
 
+
+def mean_accuracy(moves: list[WeightedMove]) -> float | None:
+    """Lichess's accuracy over some moves. None without any.
+
+    It averages two means. The first is weighted by each move's weight. The
+    second, a harmonic mean, punishes the worst moves.
+    """
+    if not moves:
+        return None
+    weighted_mean = sum(move.accuracy * move.weight for move in moves) / sum(
+        move.weight for move in moves
+    )
+    harmonic_mean = len(moves) / sum(1 / max(1.0, move.accuracy) for move in moves)
+    return (weighted_mean + harmonic_mean) / 2
+
+
+def game_accuracy(
+    white_win_percents: list[float], first_mover: chess.Color
+) -> dict[chess.Color, float] | None:
+    """Each side's accuracy over a game, given White's win percent at each
+    position. None when a side made no move."""
+    moves = weighted_moves(white_win_percents, first_mover)
     accuracies: dict[chess.Color, float] = {}
-    for color, moves in weighted.items():
-        if not moves:
+    for color in (chess.WHITE, chess.BLACK):
+        accuracy = mean_accuracy([move for move in moves if move.mover == color])
+        if accuracy is None:
             return None
-        weighted_mean = sum(accuracy * weight for accuracy, weight in moves) / sum(
-            weight for _, weight in moves
-        )
-        harmonic_mean = len(moves) / sum(
-            1 / max(1.0, accuracy) for accuracy, _ in moves
-        )
-        accuracies[color] = (weighted_mean + harmonic_mean) / 2
+        accuracies[color] = accuracy
     return accuracies

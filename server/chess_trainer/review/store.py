@@ -127,6 +127,34 @@ def load_game(connection: sqlite3.Connection, key: GameKey) -> GameRecord | None
     return None if row is None else GameRecord.model_validate(dict(row))
 
 
+def rated_rapid_accuracies(
+    connection: sqlite3.Connection, username: str | None
+) -> tuple[list[tuple[float, int]], int]:
+    """Each player's accuracy and rating in my reviewed, rated rapid games on
+    Chess.com, two for each game, and how many games they come from."""
+    rows = connection.execute(
+        """
+        SELECT game.color, game.rating, game.opponent_rating,
+            review.white_accuracy, review.black_accuracy
+        FROM chesscom_game AS game
+        JOIN game_review AS review ON review.chesscom_uuid = game.uuid
+        WHERE game.time_class = 'rapid' AND game.rated = 1
+            AND review.finished_at IS NOT NULL
+            AND review.white_accuracy IS NOT NULL
+            AND review.black_accuracy IS NOT NULL
+            AND (:username IS NULL OR game.username = :username)
+        """,
+        {"username": username},
+    ).fetchall()
+    points: list[tuple[float, int]] = []
+    for row in rows:
+        mine, theirs = row["white_accuracy"], row["black_accuracy"]
+        if row["color"] == "black":
+            mine, theirs = theirs, mine
+        points += [(mine, row["rating"]), (theirs, row["opponent_rating"])]
+    return points, len(rows)
+
+
 def _game_columns(key: GameKey) -> tuple[str | None, int | None]:
     if key.source == "chesscom":
         return key.id, None

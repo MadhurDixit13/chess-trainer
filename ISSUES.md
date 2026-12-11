@@ -59,6 +59,7 @@ This file is the issue tracker. The plan behind it is in [PLAN.md](PLAN.md).
 | CT-019 | Think-first review mode | todo |
 | CT-020 | Mistake bank on spaced repetition | todo |
 | CT-021 | Weakness report | todo |
+| CT-039 | Review: label badges on the board, accuracy by phase, played-like rating | done |
 
 ### M4: Openings
 
@@ -405,3 +406,12 @@ what turns the features into a habit.
 Chart my Chess.com rapid rating from imported rated games, my puzzle rating,
 and my mistakes per game over time. Seeing whether the training works keeps it honest
 and shows when to change the routine.
+
+### CT-039: Review: label badges on the board, accuracy by phase, played-like rating
+
+Show each move's label as a badge on the square it moved to, as Chess.com
+does, and each side's accuracy in the opening, middlegame and endgame, split
+the way Lichess splits a game. Estimate the rating each side's play looks like
+from a straight line through accuracy and rating in my reviewed, rated rapid
+Chess.com games; Chess.com doesn't publish its own method. These show at a
+glance where a game went wrong and how far below my level I played.

@@ -9,6 +9,8 @@ import {
   type GameReview,
   type GameSource,
   type ListedGame,
+  type PhaseAccuracy,
+  type PlayedLike,
   type Review,
   requestReview,
 } from '../api.ts'
@@ -23,11 +25,14 @@ import {
   LABEL_MARKS,
   LABEL_NAMES,
   LABEL_ORDER,
+  labelBadge,
   labelCounts,
   labelsByPly,
   moveComment,
   opponentLabel,
+  PHASE_NAMES,
   positionEvaluation,
+  ratingText,
   resultLabel,
   reviewHash,
 } from '../review/review.ts'
@@ -244,6 +249,9 @@ function GameReviewView({ source, gameId }: GameReviewViewProps) {
   const position = review?.positions.find((scored) => scored.ply === currentPly)
   const evaluation = positionEvaluation(node.fen, position)
   const label = labels.get(currentPly)
+  // The label's badge sits on the square the move went to, as on Chess.com.
+  const marks =
+    label && node.move ? [{ square: node.move.to, svg: labelBadge(label) }] : []
   const nextKeyMoment = review?.key_moments.find((ply) => ply > currentPly)
   const comment = review ? moveComment(currentPly, review.moves, review.positions) : null
 
@@ -262,6 +270,7 @@ function GameReviewView({ source, gameId }: GameReviewViewProps) {
             orientation={game.color}
             lastMove={node.move ? [node.move.from, node.move.to] : undefined}
             arrows={bestMoveArrow(position?.best_line[0]?.uci)}
+            marks={marks}
           />
         </div>
         {review && (
@@ -284,6 +293,8 @@ function GameReviewView({ source, gameId }: GameReviewViewProps) {
           <ReviewProgress review={review} onRetry={() => void queueReview(false)} />
         )}
         {review && <Accuracy game={game} review={review} />}
+        {review?.played_like && <PlayedLikeNote playedLike={review.played_like} />}
+        {review && <PhaseTable phases={review.phases} />}
         {review?.status === 'done' && !review.has_runner_ups && (
           <p className="muted">
             This review is from before great and brilliant moves were found.{' '}
@@ -416,6 +427,61 @@ function Accuracy({ game, review }: { game: GameReview; review: Review }) {
         )
       </span>
     </p>
+  )
+}
+
+function PlayedLikeNote({ playedLike }: { playedLike: PlayedLike }) {
+  const { me, opponent, games, games_needed } = playedLike
+  if (me === null || opponent === null) {
+    const more = games_needed - games
+    const gameWord = more === 1 ? 'game' : 'games'
+    return (
+      <p className="muted">
+        {more > 0
+          ? `Review ${more} more rated rapid Chess.com ${gameWord} to see what ` +
+            'rating this play looks like.'
+          : "Your reviewed games don't show accuracy rising with rating yet, so " +
+            "there's no rating estimate."}
+      </p>
+    )
+  }
+  return (
+    <p>
+      Played like: <strong>you {ratingText(me)}</strong>, opponent{' '}
+      {ratingText(opponent)}
+      <span className="muted">
+        {' '}
+        (our own estimate on Chess.com's rapid scale, from the accuracy in your{' '}
+        {games} reviewed rated rapid games)
+      </span>
+    </p>
+  )
+}
+
+// Accuracy in each phase the game reached.
+function PhaseTable({ phases }: { phases: PhaseAccuracy[] }) {
+  if (phases.length === 0) return null
+  const percent = (accuracy: number | null) =>
+    accuracy === null ? '–' : `${accuracy.toFixed(1)}%`
+  return (
+    <table className="phase-accuracy">
+      <thead>
+        <tr>
+          <th />
+          <th>You</th>
+          <th>Opponent</th>
+        </tr>
+      </thead>
+      <tbody>
+        {phases.map((row) => (
+          <tr key={row.phase}>
+            <th scope="row">{PHASE_NAMES[row.phase]}</th>
+            <td>{percent(row.my_accuracy)}</td>
+            <td>{percent(row.opponent_accuracy)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }
 

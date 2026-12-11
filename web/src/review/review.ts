@@ -9,7 +9,9 @@ import type {
   GameKind,
   GameReview,
   Label,
+  Phase,
   PlayerColor,
+  RatingEstimate,
   ReviewedMove,
   ReviewedPosition,
 } from '../api.ts'
@@ -50,6 +52,54 @@ export const LABEL_ORDER: Label[] = [
   'miss',
   'blunder',
 ]
+
+// Each label's symbol in its badge on the board. Our own plain marks, not
+// Chess.com's icons. Book draws a small open book instead.
+const BADGE_SYMBOLS: Record<Exclude<Label, 'book'>, string> = {
+  brilliant: '!!',
+  great: '!',
+  best: '★',
+  excellent: '✓',
+  good: '✓',
+  inaccuracy: '?!',
+  mistake: '?',
+  miss: '✗',
+  blunder: '??',
+}
+
+// Two pages, around the badge's center.
+const BOOK_ICON =
+  '<path d="M68 12 L79 15 L79 30 L68 27 Z M92 12 L81 15 L81 30 L92 27 Z" fill="#fff"/>'
+
+// A colored circle in the top-right corner of a square, as SVG for Board's
+// marks. Labels come from a fixed list, so the markup never holds user input.
+export function labelBadge(label: Label): string {
+  const circle =
+    '<circle cx="80" cy="20" r="18" stroke="#fff" stroke-width="3" ' +
+    `style="fill: var(--badge-${label})"/>`
+  if (label === 'book') return circle + BOOK_ICON
+  const symbol = BADGE_SYMBOLS[label]
+  const fontSize = symbol.length > 1 ? 18 : 22
+  return (
+    circle +
+    '<text x="80" y="20" text-anchor="middle" dominant-baseline="central" ' +
+    `font-size="${fontSize}" font-weight="700" ` +
+    `font-family="system-ui, sans-serif" fill="#fff">${symbol}</text>`
+  )
+}
+
+export const PHASE_NAMES: Record<Phase, string> = {
+  opening: 'Opening',
+  middlegame: 'Middlegame',
+  endgame: 'Endgame',
+}
+
+// Such as "about 1350, usually 1100–1600".
+export function ratingText(estimate: RatingEstimate): string {
+  if (estimate.above_range) return `above ${estimate.rating}`
+  if (estimate.below_range) return `below ${estimate.rating}`
+  return `about ${estimate.rating}, usually ${estimate.low}–${estimate.high}`
+}
 
 export const KIND_LABELS: Record<GameKind, string> = {
   rapid: 'Chess.com rapid',
