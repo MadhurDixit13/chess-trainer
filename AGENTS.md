@@ -30,7 +30,7 @@ server/chess_trainer/   FastAPI app
   settings.py           reads LICHESS_TOKEN from the environment or .env
   analysis/             live Stockfish over a WebSocket; PGN into a move tree
   chesscom/             Chess.com client, game import, storage, routes
-  puzzles/              builds data/puzzles.db
+  puzzles/              builds data/puzzles.db; rated puzzles with Glicko-2
   openings/             builds data/openings.db; find_opening names a position
   play/                 games against Maia or Stockfish, kept in data/app.db as PGN
   lichess/              explorer and tablebase clients, cached in data/

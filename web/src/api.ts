@@ -429,3 +429,68 @@ export function requestReview(
   const query = again ? '?again=true' : ''
   return request(`${reviewPath(source, gameId)}/review${query}`, { method: 'POST' })
 }
+
+// Rated puzzles. The server checks each move and keeps my rating. The types
+// match server/chess_trainer/puzzles/routes.py.
+
+export type PuzzleRating = {
+  rating: number
+  deviation: number
+  // Puzzles it comes from.
+  attempts: number
+  // True while the rating is still a rough guess.
+  provisional: boolean
+}
+
+export type PuzzleToSolve = {
+  id: string
+  // The position before the opponent's first move.
+  fen: string
+  // The opponent's move, which the page plays before I start.
+  first_move: { uci: string; san: string }
+  // The side I play.
+  color: PlayerColor
+}
+
+export type PuzzleVerdict = {
+  status: 'correct' | 'solved' | 'failed'
+  // The opponent's answer to a correct move. Null otherwise.
+  reply: { uci: string; san: string } | null
+  // The rest are set once the puzzle ends. The solution starts after the
+  // opponent's first move.
+  solution: { uci: string; san: string }[] | null
+  puzzle: { rating: number; themes: string[]; game_url: string } | null
+  // `rated` is false for a puzzle I'd tried before.
+  rating: { before: number; after: number; rated: boolean } | null
+}
+
+export function fetchPuzzleRating(): Promise<PuzzleRating> {
+  return request('/api/puzzles/rating')
+}
+
+// A random puzzle near my rating that I haven't tried.
+export function fetchNextPuzzle(): Promise<PuzzleToSolve> {
+  return request('/api/puzzles/next')
+}
+
+// Sends every move I've played in the puzzle so far.
+export function playPuzzleMoves(
+  id: string,
+  moves: string[],
+  milliseconds: number,
+): Promise<PuzzleVerdict> {
+  return request(`/api/puzzles/${encodeURIComponent(id)}/moves`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ moves, milliseconds }),
+  })
+}
+
+// Shows the solution. It counts as a miss.
+export function giveUpPuzzle(id: string, milliseconds: number): Promise<PuzzleVerdict> {
+  return request(`/api/puzzles/${encodeURIComponent(id)}/give-up`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ milliseconds }),
+  })
+}
