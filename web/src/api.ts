@@ -468,29 +468,38 @@ export function fetchPuzzleRating(): Promise<PuzzleRating> {
   return request('/api/puzzles/rating')
 }
 
-// A random puzzle near my rating that I haven't tried.
-export function fetchNextPuzzle(): Promise<PuzzleToSolve> {
-  return request('/api/puzzles/next')
+// A random puzzle near my rating that I haven't tried. With themes, one that
+// has at least one of them.
+export function fetchNextPuzzle(themes: string[] = []): Promise<PuzzleToSolve> {
+  const query = new URLSearchParams(themes.map((theme) => ['themes', theme]))
+  const queryText = themes.length > 0 ? `?${query}` : ''
+  return request(`/api/puzzles/next${queryText}`)
 }
 
-// Sends every move I've played in the puzzle so far.
+// Sends every move I've played in the puzzle so far. Practice, such as themed
+// puzzles, leaves my rating alone.
 export function playPuzzleMoves(
   id: string,
   moves: string[],
   milliseconds: number,
+  practice: boolean,
 ): Promise<PuzzleVerdict> {
   return request(`/api/puzzles/${encodeURIComponent(id)}/moves`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ moves, milliseconds }),
+    body: JSON.stringify({ moves, milliseconds, practice }),
   })
 }
 
 // Shows the solution. It counts as a miss.
-export function giveUpPuzzle(id: string, milliseconds: number): Promise<PuzzleVerdict> {
+export function giveUpPuzzle(
+  id: string,
+  milliseconds: number,
+  practice: boolean,
+): Promise<PuzzleVerdict> {
   return request(`/api/puzzles/${encodeURIComponent(id)}/give-up`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ milliseconds }),
+    body: JSON.stringify({ milliseconds, practice }),
   })
 }

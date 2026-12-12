@@ -89,9 +89,12 @@ def rating(client: TestClient) -> Message:
     return response
 
 
-def play(client: TestClient, puzzle_id: str, moves: list[str]) -> Message:
+def play(
+    client: TestClient, puzzle_id: str, moves: list[str], practice: bool = False
+) -> Message:
     response = client.post(
-        f"/api/puzzles/{puzzle_id}/moves", json={"moves": moves, "milliseconds": 9000}
+        f"/api/puzzles/{puzzle_id}/moves",
+        json={"moves": moves, "milliseconds": 9000, "practice": practice},
     )
     assert response.status_code == 200, response.text
     verdict: Message = response.json()
@@ -153,6 +156,7 @@ def add_attempt(
         milliseconds=None,
         finished_at=0,
         rating=Rating(1500, 300, 0.06),
+        rated=True,
     )
 
 
@@ -245,6 +249,73 @@ def test_no_puzzles_left_says_so(
 
     assert response.status_code == 404
     assert response.json()["detail"] == "No new puzzles are left near your rating."
+
+
+def test_themes_pick_only_puzzles_with_one_of_them(client: TestClient) -> None:
+    for _ in range(10):
+        puzzle = client.get(
+            "/api/puzzles/next", params={"themes": ["fork", "discoveredAttack"]}
+        ).json()
+
+        # 00QnO has a fork and 00AFG a discovered attack.
+        assert puzzle["id"] in {"00QnO", "00AFG"}
+
+
+def test_a_rare_theme_widens_the_window(client: TestClient) -> None:
+    puzzle = client.get("/api/puzzles/next", params={"themes": "hangingPiece"}).json()
+
+    assert puzzle["id"] == FAR_ABOVE.id
+
+
+def test_an_unknown_theme_is_refused(client: TestClient) -> None:
+    response = client.get("/api/puzzles/next", params={"themes": ["fork", "nope"]})
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "No puzzle has the theme nope."
+
+
+def test_no_puzzles_left_with_a_theme_says_so(
+    client: TestClient,
+    connection: sqlite3.Connection,
+    puzzles_connection: sqlite3.Connection,
+) -> None:
+    add_attempt(connection, puzzles_connection, "00QnO")
+
+    response = client.get("/api/puzzles/next", params={"themes": "fork"})
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == (
+        "No new puzzles with those themes are left near your rating."
+    )
+
+
+def test_practice_leaves_my_rating_alone(client: TestClient) -> None:
+    solved = play(client, "0000D", my_moves("0000D"))
+
+    practiced = play(client, "00AFG", my_moves("00AFG"), practice=True)
+
+    after_solving = solved["rating"]["after"]
+    assert practiced["status"] == "solved"
+    assert practiced["rating"] == {
+        "before": after_solving,
+        "after": after_solving,
+        "rated": False,
+    }
+    now = rating(client)
+    assert (now["rating"], now["attempts"]) == (after_solving, 1)
+
+
+def test_a_practiced_puzzle_is_not_served_again(client: TestClient) -> None:
+    for puzzle in NEAR_1500:
+        given_up = client.post(
+            f"/api/puzzles/{puzzle.id}/give-up", json={"practice": True}
+        ).json()
+        assert given_up["rating"]["rated"] is False
+
+    puzzle = client.get("/api/puzzles/next").json()
+
+    assert puzzle["id"] == FAR_ABOVE.id
+    assert rating(client)["rating"] == 1500
 
 
 def test_an_illegal_move_is_refused(client: TestClient) -> None:

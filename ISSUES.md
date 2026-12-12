@@ -45,8 +45,8 @@ This file is the issue tracker. The plan behind it is in [PLAN.md](PLAN.md).
 
 | ID | Title | Status |
 |---|---|---|
-| CT-013 | Rated puzzle trainer with my own puzzle rating | doing |
-| CT-014 | Themed puzzle practice | todo |
+| CT-013 | Rated puzzle trainer with my own puzzle rating | done |
+| CT-014 | Themed puzzle practice | done |
 | CT-015 | Calculation mode | todo |
 | CT-016 | Repetition sets (Woodpecker-style) | todo |
 | CT-017 | Timed puzzle sprint | todo |
@@ -223,7 +223,10 @@ a miss. Daily tactics practice pays off the most between 1400 and 1800.
 
 Let me pick one or more Lichess themes, such as fork, deflection or rook
 endgame, and practice only those. Later the weakness report suggests themes.
-Repeating one motif is the fastest way to stop missing it in games.
+Repeating one motif is the fastest way to stop missing it in games. Several
+themes give puzzles with any of them. Themed puzzles are practice and leave my
+rating alone, since knowing the theme is a hint. The picker lives at
+`#/puzzles/themes`, so the weakness report can link to `#/puzzles?themes=fork`.
 
 ### CT-015: Calculation mode
 

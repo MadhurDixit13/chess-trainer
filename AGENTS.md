@@ -42,6 +42,7 @@ web/src/
   analysis/             move tree, live engine hook, evaluation bar
   board/                Board component (Chessground) and chess.js helpers
   play/                 clock and game helpers for the Play page
+  puzzles/              puzzle helpers and the list of Lichess themes
   review/               review helpers and the win chance graph
   pages/                one component per page
   App.tsx               header and page switching
@@ -99,7 +100,9 @@ data/                   git-ignored: databases, the Lichess cache, downloads
   types still live in `api.ts`.
 - Pages are listed in `PAGES` in `App.tsx` and addressed by hash URLs such as
   `#/settings`. A page reads options after a `?`, as in `#/analysis?game=12`,
-  with `hashParam` from `location.ts`. There's no router library yet.
+  with `hashParam` from `location.ts`. A page also owns the paths below it,
+  such as `#/puzzles/themes`, and picks what to show with `hashPath`. There's
+  no router library yet.
 - An effect that fetches data uses an `ignore` flag, so a reply that arrives
   after the page closes doesn't update it.
 - Every chessboard is `<Board>` from `board/Board.tsx`. The page owns the

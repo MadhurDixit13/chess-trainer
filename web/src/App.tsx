@@ -52,7 +52,10 @@ function ServerStatusLine() {
 
 function App() {
   const path = hashPath(useLocationHash())
-  const current = PAGES.find((page) => page.hash === path) ?? PAGES[0]
+  // A page owns the paths below it, such as #/puzzles/themes.
+  const current =
+    PAGES.find((page) => path === page.hash || path.startsWith(`${page.hash}/`)) ??
+    PAGES[0]
 
   return (
     <>
