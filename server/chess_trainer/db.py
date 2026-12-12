@@ -165,6 +165,11 @@ MIGRATIONS = [
         volatility REAL NOT NULL
     ) STRICT;
     """,
+    # Practice attempts, such as themed puzzles, which leave my rating alone.
+    """
+    -- 0 for practice. Its rating columns keep my rating as it was.
+    ALTER TABLE puzzle_attempt ADD COLUMN rated INTEGER NOT NULL DEFAULT 1;
+    """,
 ]
 
 

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { ratingChange, ratingLabel, themeName } from './puzzle.ts'
+import {
+  parseThemes,
+  puzzlesHash,
+  ratingChange,
+  ratingLabel,
+  themesPageHash,
+} from './puzzle.ts'
 
 describe('ratingLabel', () => {
   it('marks a rating that is still a rough guess', () => {
@@ -22,15 +28,33 @@ describe('ratingChange', () => {
       "Not rated: you'd tried this puzzle before.",
     )
   })
+
+  it('says practice leaves the rating alone, even for a repeat', () => {
+    expect(ratingChange({ before: 1500, after: 1500, rated: false }, true)).toBe(
+      "Practice: your rating doesn't change.",
+    )
+  })
 })
 
-describe('themeName', () => {
-  it.each([
-    ['fork', 'Fork'],
-    ['discoveredAttack', 'Discovered attack'],
-    ['mateIn2', 'Mate in 2'],
-    ['backRankMate', 'Back rank mate'],
-  ])('reads %s as %s', (theme, name) => {
-    expect(themeName(theme)).toBe(name)
+describe('parseThemes', () => {
+  it('reads each theme once and skips blanks', () => {
+    expect(parseThemes('fork, pin,,fork')).toEqual(['fork', 'pin'])
+  })
+
+  it('reads no themes as rated puzzles', () => {
+    expect(parseThemes(null)).toEqual([])
+    expect(parseThemes('')).toEqual([])
+  })
+})
+
+describe('puzzlesHash', () => {
+  it('lists the themes after a question mark', () => {
+    expect(puzzlesHash(['fork', 'pin'])).toBe('#/puzzles?themes=fork,pin')
+    expect(themesPageHash(['fork'])).toBe('#/puzzles/themes?themes=fork')
+  })
+
+  it('leaves the question mark out without themes', () => {
+    expect(puzzlesHash([])).toBe('#/puzzles')
+    expect(themesPageHash([])).toBe('#/puzzles/themes')
   })
 })

@@ -14,7 +14,16 @@ import {
 import { Board } from '../board/Board.tsx'
 import { playUci } from '../board/rules.ts'
 import { messageOf } from '../format.ts'
-import { ratingChange, ratingLabel, themeName } from '../puzzles/puzzle.ts'
+import { hashParam, hashPath, useLocationHash } from '../location.ts'
+import {
+  parseThemes,
+  ratingChange,
+  ratingLabel,
+  THEMES_PATH,
+  themesPageHash,
+} from '../puzzles/puzzle.ts'
+import { themeName } from '../puzzles/themes.ts'
+import { PuzzleThemesPage } from './PuzzleThemesPage.tsx'
 
 // Pauses so I can see the opponent's moves before I answer them.
 const FIRST_MOVE_DELAY_MS = 600
@@ -62,7 +71,21 @@ function pause(milliseconds: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, milliseconds))
 }
 
+// Rated puzzles at #/puzzles, practice at #/puzzles?themes=fork,pin, and the
+// theme picker at #/puzzles/themes.
 export function PuzzlesPage() {
+  const hash = useLocationHash()
+  const themesParam = hashParam(hash, 'themes')
+  // The same list until the themes change, so effects can depend on it.
+  const themes = useMemo(() => parseThemes(themesParam), [themesParam])
+  if (hashPath(hash) === THEMES_PATH) return <PuzzleThemesPage chosen={themes} />
+  // A new key starts a fresh trainer when the themes change.
+  return <PuzzleTrainer key={themes.join(',')} themes={themes} />
+}
+
+function PuzzleTrainer({ themes }: { themes: string[] }) {
+  // Themed puzzles are practice, since the theme is a hint.
+  const practice = themes.length > 0
   const [rating, setRating] = useState<PuzzleRating | null>(null)
   const [attempt, setAttempt] = useState<Attempt | null>(null)
   // A position picked from the solution once the puzzle ends.
@@ -71,7 +94,7 @@ export function PuzzlesPage() {
 
   useEffect(() => {
     let ignore = false
-    Promise.all([fetchPuzzleRating(), fetchNextPuzzle()])
+    Promise.all([fetchPuzzleRating(), fetchNextPuzzle(themes)])
       .then(([loadedRating, puzzle]) => {
         if (ignore) return
         setRating(loadedRating)
@@ -83,7 +106,7 @@ export function PuzzlesPage() {
     return () => {
       ignore = true
     }
-  }, [])
+  }, [themes])
 
   // The opponent's first move plays after a pause, so I see what changed.
   const puzzle = attempt?.puzzle ?? null
@@ -134,7 +157,12 @@ export function PuzzlesPage() {
     setAttempt({ ...attempt, played, position, status: 'checking' })
     setError(null)
     try {
-      const verdict = await playPuzzleMoves(attempt.puzzle.id, played, milliseconds)
+      const verdict = await playPuzzleMoves(
+        attempt.puzzle.id,
+        played,
+        milliseconds,
+        practice,
+      )
       if (verdict.status !== 'correct') {
         end({ ...attempt, played, position }, verdict, 2 * (played.length - 1))
         return
@@ -163,7 +191,7 @@ export function PuzzlesPage() {
     setAttempt({ ...attempt, status: 'checking' })
     setError(null)
     try {
-      const verdict = await giveUpPuzzle(attempt.puzzle.id, milliseconds)
+      const verdict = await giveUpPuzzle(attempt.puzzle.id, milliseconds, practice)
       end(attempt, verdict, 2 * attempt.played.length)
     } catch (caught) {
       setError(messageOf(caught))
@@ -174,14 +202,20 @@ export function PuzzlesPage() {
   async function next() {
     setError(null)
     try {
-      setAttempt(freshAttempt(await fetchNextPuzzle()))
+      setAttempt(freshAttempt(await fetchNextPuzzle(themes)))
     } catch (caught) {
       setError(messageOf(caught))
     }
   }
 
+  const modeLine = <PuzzleMode themes={themes} />
   if (attempt === null) {
-    return error ? <p className="error">{error}</p> : <p className="muted">Loading…</p>
+    return (
+      <section>
+        {modeLine}
+        {error ? <p className="error">{error}</p> : <p className="muted">Loading…</p>}
+      </section>
+    )
   }
 
   const { status, verdict } = attempt
@@ -212,19 +246,21 @@ export function PuzzlesPage() {
         />
       </div>
       <div className="analysis-panel">
+        {modeLine}
         <p>
           Puzzle rating: <strong>{rating ? ratingLabel(rating) : '…'}</strong>
           {rating && (
             <span className="muted">
               {' '}
-              from {rating.attempts} {rating.attempts === 1 ? 'puzzle' : 'puzzles'}
+              from {rating.attempts} rated{' '}
+              {rating.attempts === 1 ? 'puzzle' : 'puzzles'}
             </span>
           )}
         </p>
         <p className={done ? 'board-status play-result' : 'board-status'}>
           {statusText}
         </p>
-        {done && verdict && <PuzzleResult verdict={verdict} />}
+        {done && verdict && <PuzzleResult verdict={verdict} practice={practice} />}
         <div className="board-buttons">
           {done ? (
             <button type="button" onClick={() => void next()}>
@@ -249,7 +285,31 @@ export function PuzzlesPage() {
   )
 }
 
-function PuzzleResult({ verdict }: { verdict: PuzzleVerdict }) {
+// Which puzzles these are, with a way to the theme picker.
+function PuzzleMode({ themes }: { themes: string[] }) {
+  if (themes.length === 0) {
+    return (
+      <p className="puzzle-mode">
+        Rated puzzles · <a href={themesPageHash([])}>Practice by theme</a>
+      </p>
+    )
+  }
+  return (
+    <p className="puzzle-mode">
+      Practice: {themes.map(themeName).join(', ')} ·{' '}
+      <a href={themesPageHash(themes)}>Change themes</a> ·{' '}
+      <a href="#/puzzles">Rated puzzles</a>
+    </p>
+  )
+}
+
+function PuzzleResult({
+  verdict,
+  practice,
+}: {
+  verdict: PuzzleVerdict
+  practice: boolean
+}) {
   const { rating, puzzle } = verdict
   let changeClass = 'muted'
   if (rating && rating.after > rating.before) changeClass = 'rating-up'
@@ -259,7 +319,7 @@ function PuzzleResult({ verdict }: { verdict: PuzzleVerdict }) {
       {rating && (
         <p>
           Your rating: {rating.after}{' '}
-          <span className={changeClass}>{ratingChange(rating)}</span>
+          <span className={changeClass}>{ratingChange(rating, practice)}</span>
         </p>
       )}
       {puzzle && (

@@ -3,7 +3,7 @@ import time
 from typing import Annotated, Literal
 
 import chess
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from chess_trainer.analysis.live import LineMove
@@ -53,10 +53,13 @@ class MovesRequest(BaseModel):
     moves: list[str] = Field(min_length=1)
     # Time since the puzzle appeared, as the page measured it.
     milliseconds: int | None = Field(default=None, ge=0)
+    # True for practice, such as themed puzzles, which leaves my rating alone.
+    practice: bool = False
 
 
 class GiveUpRequest(BaseModel):
     milliseconds: int | None = Field(default=None, ge=0)
+    practice: bool = False
 
 
 class PuzzleRating(BaseModel):
@@ -71,7 +74,8 @@ class PuzzleRating(BaseModel):
 class RatingChange(BaseModel):
     before: int
     after: int
-    # False for a puzzle I'd tried before, which leaves my rating alone.
+    # False for practice, or for a puzzle I'd tried before. Either leaves my
+    # rating alone.
     rated: bool
 
 
@@ -119,15 +123,19 @@ def rating_response(rating: glicko.Rating, attempts: int) -> PuzzleRating:
 
 
 def choose_puzzle(
-    connection: sqlite3.Connection, puzzles: sqlite3.Connection, rating: float
+    connection: sqlite3.Connection,
+    puzzles: sqlite3.Connection,
+    rating: float,
+    themes: list[str],
 ) -> store.PuzzleRecord | None:
-    """A random puzzle near my rating that I haven't tried. The window widens
-    when it runs out, as it can past the highest or lowest puzzle ratings."""
+    """A random puzzle near my rating that I haven't tried, with one of
+    `themes` if there are any. The window widens when it runs out, as it can
+    past the highest or lowest puzzle ratings, or for a rare theme."""
     center = round(rating)
     below, above = WINDOW_BELOW, WINDOW_ABOVE
     for _ in range(WIDENINGS):
         candidates = store.random_puzzles(
-            puzzles, center - below, center + above, CANDIDATES
+            puzzles, center - below, center + above, CANDIDATES, themes
         )
         if candidates:
             tried = store.attempted(connection, [puzzle.id for puzzle in candidates])
@@ -154,26 +162,22 @@ def finish(
     puzzle: store.PuzzleRecord,
     solved: bool,
     milliseconds: int | None,
+    practice: bool,
 ) -> MoveVerdict:
-    """Saves the attempt, rates it if it's my first try, and shows the answer."""
+    """Saves the attempt, rates it if it's my first try and not practice, and
+    shows the answer."""
     before, _ = store.current_rating(connection)
-    result = glicko.Result(
-        opponent_rating=puzzle.rating,
-        opponent_deviation=puzzle.rating_deviation,
-        score=1.0 if solved else 0.0,
-    )
-    updated = glicko.update(before, [result])
-    after = glicko.Rating(
-        updated.rating, max(MIN_DEVIATION, updated.deviation), updated.volatility
-    )
-    rated = store.save_attempt(
+    after = before if practice else rate(before, puzzle, solved)
+    saved = store.save_attempt(
         connection,
         puzzle,
         solved=solved,
         milliseconds=milliseconds,
         finished_at=int(time.time()),
         rating=after,
+        rated=not practice,
     )
+    rated = saved and not practice
     return MoveVerdict(
         status="solved" if solved else "failed",
         solution=solution_moves(puzzle),
@@ -190,18 +194,45 @@ def finish(
     )
 
 
+def rate(
+    before: glicko.Rating, puzzle: store.PuzzleRecord, solved: bool
+) -> glicko.Rating:
+    result = glicko.Result(
+        opponent_rating=puzzle.rating,
+        opponent_deviation=puzzle.rating_deviation,
+        score=1.0 if solved else 0.0,
+    )
+    updated = glicko.update(before, [result])
+    return glicko.Rating(
+        updated.rating, max(MIN_DEVIATION, updated.deviation), updated.volatility
+    )
+
+
 @router.get("/rating")
 def get_rating(connection: Connection) -> PuzzleRating:
     return rating_response(*store.current_rating(connection))
 
 
 @router.get("/next")
-def next_puzzle(connection: Connection, puzzles: Puzzles) -> PuzzleToSolve:
-    rating, _ = store.current_rating(connection)
-    puzzle = choose_puzzle(connection, require_puzzles(puzzles), rating.rating)
-    if puzzle is None:
+def next_puzzle(
+    connection: Connection,
+    puzzles: Puzzles,
+    themes: Annotated[list[str] | None, Query()] = None,
+) -> PuzzleToSolve:
+    """A puzzle near my rating. With themes, one that has at least one of them."""
+    puzzles = require_puzzles(puzzles)
+    themes = themes or []
+    unknown = store.unknown_themes(puzzles, themes)
+    if unknown:
         raise HTTPException(
-            status_code=404, detail="No new puzzles are left near your rating."
+            status_code=400, detail=f"No puzzle has the theme {unknown[0]}."
+        )
+    rating, _ = store.current_rating(connection)
+    puzzle = choose_puzzle(connection, puzzles, rating.rating, themes)
+    if puzzle is None:
+        which = "with those themes " if themes else ""
+        raise HTTPException(
+            status_code=404, detail=f"No new puzzles {which}are left near your rating."
         )
     board = chess.Board(puzzle.fen)
     first_move = board.parse_uci(puzzle.moves.split()[0])
@@ -232,7 +263,8 @@ def play_moves(
             status="correct",
             reply=LineMove(uci=verdict.reply.uci(), san=verdict.reply_san),
         )
-    return finish(connection, puzzle, verdict.status == "solved", request.milliseconds)
+    solved = verdict.status == "solved"
+    return finish(connection, puzzle, solved, request.milliseconds, request.practice)
 
 
 @router.post("/{puzzle_id}/give-up")
@@ -241,4 +273,4 @@ def give_up(
 ) -> MoveVerdict:
     """Shows the solution. It counts as a miss."""
     puzzle = find_puzzle(puzzles, puzzle_id)
-    return finish(connection, puzzle, False, request.milliseconds)
+    return finish(connection, puzzle, False, request.milliseconds, request.practice)
