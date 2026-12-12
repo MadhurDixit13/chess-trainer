@@ -11,6 +11,7 @@ from chess_trainer.analysis.routes import router as analysis_router
 from chess_trainer.chesscom.routes import router as chesscom_router
 from chess_trainer.play.players import maia_player, stockfish_player
 from chess_trainer.play.routes import router as play_router
+from chess_trainer.puzzles.routes import router as puzzles_router
 from chess_trainer.review.routes import router as review_router
 from chess_trainer.review.worker import review_worker
 
@@ -48,6 +49,7 @@ def health() -> Health:
 api.include_router(analysis_router)
 api.include_router(chesscom_router)
 api.include_router(play_router)
+api.include_router(puzzles_router)
 api.include_router(review_router)
 
 # include_router copies the routes that exist now, so it must come after them.

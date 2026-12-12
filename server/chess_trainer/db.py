@@ -145,6 +145,26 @@ MIGRATIONS = [
     -- level needs to skip these games in SQL.
     ALTER TABLE bot_game ADD COLUMN start_fen TEXT;
     """,
+    # My puzzle attempts, which set my Glicko-2 puzzle rating.
+    """
+    -- My first try at each puzzle, the one that counts toward my rating.
+    -- Puzzles are named by id only, since make puzzles rebuilds puzzles.db.
+    CREATE TABLE puzzle_attempt (
+        id INTEGER PRIMARY KEY,
+        puzzle_id TEXT NOT NULL UNIQUE,
+        -- The puzzle's rating and deviation when I tried it.
+        puzzle_rating INTEGER NOT NULL,
+        puzzle_deviation INTEGER NOT NULL,
+        solved INTEGER NOT NULL,
+        -- From the puzzle appearing to its end. Null if the page didn't say.
+        milliseconds INTEGER,
+        finished_at INTEGER NOT NULL,
+        -- My puzzle rating after this attempt. The newest row is my current one.
+        rating REAL NOT NULL,
+        deviation REAL NOT NULL,
+        volatility REAL NOT NULL
+    ) STRICT;
+    """,
 ]
 
 

@@ -428,6 +428,14 @@ button:disabled {
   max-width: 320px;
 }
 
+.rating-up {
+  color: var(--ok);
+}
+
+.rating-down {
+  color: var(--bad);
+}
+
 .play-setup fieldset {
   display: flex;
   gap: 16px;

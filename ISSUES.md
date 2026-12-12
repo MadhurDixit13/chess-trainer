@@ -45,7 +45,7 @@ This file is the issue tracker. The plan behind it is in [PLAN.md](PLAN.md).
 
 | ID | Title | Status |
 |---|---|---|
-| CT-013 | Rated puzzle trainer with my own puzzle rating | todo |
+| CT-013 | Rated puzzle trainer with my own puzzle rating | doing |
 | CT-014 | Themed puzzle practice | todo |
 | CT-015 | Calculation mode | todo |
 | CT-016 | Repetition sets (Woodpecker-style) | todo |
@@ -215,8 +215,9 @@ one. Glicko-2 is the rating system Lichess uses; it also tracks how sure it is
 of a rating. Play the first move automatically, because the puzzle starts after
 the opponent's move, and accept any mating move in mate puzzles. Attempts live
 in `data/app.db` and refer to puzzles by id only, since `make puzzles` rebuilds
-`data/puzzles.db` from scratch. Daily tactics practice pays off the most
-between 1400 and 1800.
+`data/puzzles.db` from scratch. Puzzles come from 50 below my rating to 150
+above. Only my first try at a puzzle counts, and showing the solution counts as
+a miss. Daily tactics practice pays off the most between 1400 and 1800.
 
 ### CT-014: Themed puzzle practice
 
