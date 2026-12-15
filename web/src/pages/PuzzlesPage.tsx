@@ -1,4 +1,4 @@
-import type { Move, Square } from 'chess.js'
+import type { Move } from 'chess.js'
 import { useEffect, useMemo, useState } from 'react'
 import { MoveList } from '../analysis/MoveList.tsx'
 import { treeFromMainLine } from '../analysis/tree.ts'
@@ -15,18 +15,21 @@ import { Board } from '../board/Board.tsx'
 import { playUci } from '../board/rules.ts'
 import { messageOf } from '../format.ts'
 import { hashParam, hashPath, useLocationHash } from '../location.ts'
+import { PuzzleMode } from '../puzzles/PuzzleMode.tsx'
+import { PuzzleResult } from '../puzzles/PuzzleResult.tsx'
 import {
+  CALCULATION_PATH,
+  FIRST_MOVE_DELAY_MS,
+  type Position,
   parseThemes,
-  ratingChange,
+  positionAfter,
   ratingLabel,
   THEMES_PATH,
-  themesPageHash,
 } from '../puzzles/puzzle.ts'
-import { themeName } from '../puzzles/themes.ts'
+import { PuzzleCalculationPage } from './PuzzleCalculationPage.tsx'
 import { PuzzleThemesPage } from './PuzzleThemesPage.tsx'
 
-// Pauses so I can see the opponent's moves before I answer them.
-const FIRST_MOVE_DELAY_MS = 600
+// A pause so I can see the opponent's reply before I answer it.
 const REPLY_DELAY_MS = 300
 
 type Status = 'starting' | 'solving' | 'checking' | 'solved' | 'failed'
@@ -37,8 +40,6 @@ const STATUS_TEXT: Record<Exclude<Status, 'solving'>, string> = {
   solved: 'Solved.',
   failed: 'Not solved. Step through the solution below.',
 }
-
-type Position = { fen: string; lastMove?: [Square, Square] }
 
 type Attempt = {
   puzzle: PuzzleToSolve
@@ -63,22 +64,19 @@ function freshAttempt(puzzle: PuzzleToSolve): Attempt {
   }
 }
 
-function positionAfter(move: Move): Position {
-  return { fen: move.after, lastMove: [move.from, move.to] }
-}
-
 function pause(milliseconds: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, milliseconds))
 }
 
-// Rated puzzles at #/puzzles, practice at #/puzzles?themes=fork,pin, and the
-// theme picker at #/puzzles/themes.
+// Rated puzzles at #/puzzles, practice at #/puzzles?themes=fork,pin, the
+// theme picker at #/puzzles/themes and calculation at #/puzzles/calculation.
 export function PuzzlesPage() {
   const hash = useLocationHash()
   const themesParam = hashParam(hash, 'themes')
   // The same list until the themes change, so effects can depend on it.
   const themes = useMemo(() => parseThemes(themesParam), [themesParam])
   if (hashPath(hash) === THEMES_PATH) return <PuzzleThemesPage chosen={themes} />
+  if (hashPath(hash) === CALCULATION_PATH) return <PuzzleCalculationPage />
   // A new key starts a fresh trainer when the themes change.
   return <PuzzleTrainer key={themes.join(',')} themes={themes} />
 }
@@ -86,6 +84,7 @@ export function PuzzlesPage() {
 function PuzzleTrainer({ themes }: { themes: string[] }) {
   // Themed puzzles are practice, since the theme is a hint.
   const practice = themes.length > 0
+  const mode = practice ? 'themes' : 'rated'
   const [rating, setRating] = useState<PuzzleRating | null>(null)
   const [attempt, setAttempt] = useState<Attempt | null>(null)
   // A position picked from the solution once the puzzle ends.
@@ -161,7 +160,7 @@ function PuzzleTrainer({ themes }: { themes: string[] }) {
         attempt.puzzle.id,
         played,
         milliseconds,
-        practice,
+        mode,
       )
       if (verdict.status !== 'correct') {
         end({ ...attempt, played, position }, verdict, 2 * (played.length - 1))
@@ -191,7 +190,7 @@ function PuzzleTrainer({ themes }: { themes: string[] }) {
     setAttempt({ ...attempt, status: 'checking' })
     setError(null)
     try {
-      const verdict = await giveUpPuzzle(attempt.puzzle.id, milliseconds, practice)
+      const verdict = await giveUpPuzzle(attempt.puzzle.id, milliseconds, mode)
       end(attempt, verdict, 2 * attempt.played.length)
     } catch (caught) {
       setError(messageOf(caught))
@@ -282,55 +281,5 @@ function PuzzleTrainer({ themes }: { themes: string[] }) {
         )}
       </div>
     </section>
-  )
-}
-
-// Which puzzles these are, with a way to the theme picker.
-function PuzzleMode({ themes }: { themes: string[] }) {
-  if (themes.length === 0) {
-    return (
-      <p className="puzzle-mode">
-        Rated puzzles · <a href={themesPageHash([])}>Practice by theme</a>
-      </p>
-    )
-  }
-  return (
-    <p className="puzzle-mode">
-      Practice: {themes.map(themeName).join(', ')} ·{' '}
-      <a href={themesPageHash(themes)}>Change themes</a> ·{' '}
-      <a href="#/puzzles">Rated puzzles</a>
-    </p>
-  )
-}
-
-function PuzzleResult({
-  verdict,
-  practice,
-}: {
-  verdict: PuzzleVerdict
-  practice: boolean
-}) {
-  const { rating, puzzle } = verdict
-  let changeClass = 'muted'
-  if (rating && rating.after > rating.before) changeClass = 'rating-up'
-  if (rating && rating.after < rating.before) changeClass = 'rating-down'
-  return (
-    <div>
-      {rating && (
-        <p>
-          Your rating: {rating.after}{' '}
-          <span className={changeClass}>{ratingChange(rating, practice)}</span>
-        </p>
-      )}
-      {puzzle && (
-        <p className="muted">
-          Puzzle rated {puzzle.rating} ·{' '}
-          {puzzle.themes.map(themeName).join(', ')} ·{' '}
-          <a href={puzzle.game_url} target="_blank" rel="noreferrer">
-            The game on Lichess
-          </a>
-        </p>
-      )}
-    </div>
   )
 }

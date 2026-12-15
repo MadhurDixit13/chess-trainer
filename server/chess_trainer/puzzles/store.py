@@ -2,6 +2,7 @@
 
 import sqlite3
 from collections.abc import Iterator, Sequence
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -10,6 +11,9 @@ from chess_trainer.puzzles.glicko import Rating
 
 # Where a new player starts, as in Glickman's paper.
 STARTING_RATING = Rating(rating=1500, deviation=350, volatility=0.06)
+
+# The trainer an attempt came from. Only rated puzzles change my rating.
+PuzzleMode = Literal["rated", "themes", "calculation"]
 
 
 class PuzzleRecord(BaseModel):
@@ -142,7 +146,7 @@ def save_attempt(
     milliseconds: int | None,
     finished_at: int,
     rating: Rating,
-    rated: bool,
+    mode: PuzzleMode,
 ) -> bool:
     """Saves my first try at a puzzle, with my rating after it. False if I'd
     already tried it, which saves nothing."""
@@ -150,10 +154,10 @@ def save_attempt(
         cursor = connection.execute(
             """
             INSERT INTO puzzle_attempt (
-                puzzle_id, puzzle_rating, puzzle_deviation, solved,
-                milliseconds, finished_at, rating, deviation, volatility, rated
+                puzzle_id, puzzle_rating, puzzle_deviation, solved, milliseconds,
+                finished_at, rating, deviation, volatility, rated, mode
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (puzzle_id) DO NOTHING
             """,
             (
@@ -166,7 +170,8 @@ def save_attempt(
                 rating.rating,
                 rating.deviation,
                 rating.volatility,
-                int(rated),
+                int(mode == "rated"),
+                mode,
             ),
         )
     return cursor.rowcount == 1

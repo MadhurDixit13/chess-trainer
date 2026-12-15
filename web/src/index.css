@@ -441,6 +441,16 @@ button:disabled {
   font-size: 14px;
 }
 
+/* Names a move list, such as my calculated line or the solution. */
+.line-title {
+  margin: 16px 0 0;
+  font-size: 14px;
+}
+
+.line-title + .move-list {
+  margin-top: 4px;
+}
+
 /* Stays in view while scrolling through the themes. */
 .theme-bar {
   position: sticky;

@@ -157,3 +157,8 @@ export function positionStatus(fen: string): string {
   if (chess.inCheck()) return `${side} to move, in check.`
   return `${side} to move.`
 }
+
+// Like positionStatus, this can't spot a threefold repetition.
+export function isGameOver(fen: string): boolean {
+  return new Chess(fen).isGameOver()
+}

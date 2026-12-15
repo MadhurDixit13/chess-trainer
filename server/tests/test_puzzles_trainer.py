@@ -3,13 +3,17 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+import chess
 import pytest
 from fastapi.testclient import TestClient
 
+from chess_trainer import engines
 from chess_trainer.main import app
 from chess_trainer.puzzles import store
 from chess_trainer.puzzles.build import Puzzle, build_puzzle_database
+from chess_trainer.puzzles.calculation import Evaluation
 from chess_trainer.puzzles.glicko import Rating
+from chess_trainer.puzzles.routes import get_line_evaluator
 
 Message = dict[str, Any]
 
@@ -90,11 +94,11 @@ def rating(client: TestClient) -> Message:
 
 
 def play(
-    client: TestClient, puzzle_id: str, moves: list[str], practice: bool = False
+    client: TestClient, puzzle_id: str, moves: list[str], mode: str = "rated"
 ) -> Message:
     response = client.post(
         f"/api/puzzles/{puzzle_id}/moves",
-        json={"moves": moves, "milliseconds": 9000, "practice": practice},
+        json={"moves": moves, "milliseconds": 9000, "mode": mode},
     )
     assert response.status_code == 200, response.text
     verdict: Message = response.json()
@@ -122,7 +126,15 @@ def test_the_next_puzzle_is_near_my_rating(client: TestClient) -> None:
         assert puzzle["id"] in {near.id for near in NEAR_1500}
 
     loaded = client.get("/api/puzzles/next").json()
-    assert set(loaded) == {"id", "fen", "first_move", "color"}
+    assert set(loaded) == {"id", "fen", "first_move", "color", "moves_to_find"}
+
+
+def test_the_next_puzzle_says_how_many_moves_to_find(client: TestClient) -> None:
+    # Only 00008 is long, and it's far above my rating.
+    puzzle = client.get("/api/puzzles/next", params={"themes": "long"}).json()
+
+    assert puzzle["id"] == FAR_ABOVE.id
+    assert puzzle["moves_to_find"] == 3
 
 
 def test_the_first_move_is_the_opponents(
@@ -156,7 +168,7 @@ def add_attempt(
         milliseconds=None,
         finished_at=0,
         rating=Rating(1500, 300, 0.06),
-        rated=True,
+        mode="rated",
     )
 
 
@@ -292,7 +304,7 @@ def test_no_puzzles_left_with_a_theme_says_so(
 def test_practice_leaves_my_rating_alone(client: TestClient) -> None:
     solved = play(client, "0000D", my_moves("0000D"))
 
-    practiced = play(client, "00AFG", my_moves("00AFG"), practice=True)
+    practiced = play(client, "00AFG", my_moves("00AFG"), mode="themes")
 
     after_solving = solved["rating"]["after"]
     assert practiced["status"] == "solved"
@@ -308,7 +320,7 @@ def test_practice_leaves_my_rating_alone(client: TestClient) -> None:
 def test_a_practiced_puzzle_is_not_served_again(client: TestClient) -> None:
     for puzzle in NEAR_1500:
         given_up = client.post(
-            f"/api/puzzles/{puzzle.id}/give-up", json={"practice": True}
+            f"/api/puzzles/{puzzle.id}/give-up", json={"mode": "themes"}
         ).json()
         assert given_up["rating"]["rated"] is False
 
@@ -316,6 +328,96 @@ def test_a_practiced_puzzle_is_not_served_again(client: TestClient) -> None:
 
     assert puzzle["id"] == FAR_ABOVE.id
     assert rating(client)["rating"] == 1500
+
+
+def saved_modes(connection: sqlite3.Connection) -> dict[str, str]:
+    rows = connection.execute("SELECT puzzle_id, mode FROM puzzle_attempt")
+    return {row["puzzle_id"]: row["mode"] for row in rows}
+
+
+def test_each_attempt_keeps_its_mode(
+    client: TestClient, connection: sqlite3.Connection
+) -> None:
+    play(client, "0000D", my_moves("0000D"))
+    play(client, "00AFG", my_moves("00AFG"), mode="themes")
+    client.post("/api/puzzles/00008/give-up", json={"mode": "calculation"})
+
+    assert saved_modes(connection) == {
+        "0000D": "rated",
+        "00AFG": "themes",
+        "00008": "calculation",
+    }
+
+
+def no_stockfish(board: chess.Board) -> Evaluation:
+    raise AssertionError("A line that follows Lichess's needs no Stockfish.")
+
+
+def check_line(client: TestClient, puzzle_id: str, line: list[str]) -> Message:
+    app.dependency_overrides[get_line_evaluator] = lambda: no_stockfish
+    response = client.post(
+        f"/api/puzzles/{puzzle_id}/line", json={"moves": line, "milliseconds": 9000}
+    )
+    assert response.status_code == 200, response.text
+    verdict: Message = response.json()
+    return verdict
+
+
+def test_a_calculated_line_is_practice(
+    client: TestClient, connection: sqlite3.Connection
+) -> None:
+    line = FAR_ABOVE.moves.split()[1:]
+
+    verdict = check_line(client, "00008", line)
+
+    assert verdict["status"] == "solved"
+    assert verdict["mistake"] is None
+    assert verdict["left_solution_at"] is None
+    assert verdict["rating"] == {"before": 1500, "after": 1500, "rated": False}
+    assert [move["san"] for move in verdict["solution"]] == [
+        "Rxe7", "Qb1+", "Nc1", "Qxc1+", "Qxc1",
+    ]  # fmt: skip
+    assert saved_modes(connection) == {"00008": "calculation"}
+    assert rating(client)["attempts"] == 0
+
+
+def test_a_wrong_line_names_the_move_to_play_instead(client: TestClient) -> None:
+    verdict = check_line(client, "00008", ["h6f8"])
+
+    assert verdict["status"] == "failed"
+    assert verdict["mistake"] == {
+        "ply": 0,
+        "kind": "move",
+        "better": {"uci": "e6e7", "san": "Rxe7"},
+    }
+
+
+def test_an_unfinished_line_is_refused(
+    client: TestClient, connection: sqlite3.Connection
+) -> None:
+    app.dependency_overrides[get_line_evaluator] = lambda: no_stockfish
+
+    response = client.post("/api/puzzles/00008/line", json={"moves": ["e6e7"]})
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Enter the whole line: 3 moves of yours."
+    assert saved_modes(connection) == {}
+
+
+def test_a_line_off_lichess_needs_stockfish_installed(
+    client: TestClient, connection: sqlite3.Connection
+) -> None:
+    def missing(board: chess.Board) -> Evaluation:
+        raise engines.EngineNotFoundError("Install it with: brew install stockfish")
+
+    app.dependency_overrides[get_line_evaluator] = lambda: missing
+
+    # Qc1+ instead of Lichess's Qb1+.
+    response = client.post("/api/puzzles/00008/line", json={"moves": ["e6e7", "b2c1"]})
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Install it with: brew install stockfish"
+    assert saved_modes(connection) == {}
 
 
 def test_an_illegal_move_is_refused(client: TestClient) -> None:

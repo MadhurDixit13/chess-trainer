@@ -47,7 +47,7 @@ This file is the issue tracker. The plan behind it is in [PLAN.md](PLAN.md).
 |---|---|---|
 | CT-013 | Rated puzzle trainer with my own puzzle rating | done |
 | CT-014 | Themed puzzle practice | done |
-| CT-015 | Calculation mode | todo |
+| CT-015 | Calculation mode | doing |
 | CT-016 | Repetition sets (Woodpecker-style) | todo |
 | CT-017 | Timed puzzle sprint | todo |
 
@@ -230,10 +230,14 @@ rating alone, since knowing the theme is a hint. The picker lives at
 
 ### CT-015: Calculation mode
 
-Use the longest puzzles (themes `long` and `veryLong`). I enter the whole line
-before seeing any feedback, instead of being corrected move by move. Above
-about 1600 the hard part is calculating, not spotting the idea, and
-move-by-move feedback hides calculation errors.
+Use the longest puzzles (themes `long` and `veryLong`). I enter the whole line,
+the replies I expect included, before seeing any feedback, instead of being
+corrected move by move. Above about 1600 the hard part is calculating, not
+spotting the idea, and move-by-move feedback hides calculation errors. My
+moves must match Lichess's, but its replies often have equals, so Stockfish
+accepts a reply within a pawn of the best and judges the line from there. It's
+practice, and each attempt records its mode so the Today page can tell when I
+last did one.
 
 ### CT-016: Repetition sets (Woodpecker-style)
 
