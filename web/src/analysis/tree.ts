@@ -40,6 +40,19 @@ export function addMove(
   return { tree: next, nodeId }
 }
 
+// Add a preview or a board move to a copy of the game, keeping its history.
+export function addLine(tree: MoveTree, fromId: number, moves: Move[]) {
+  let result = { tree, nodeId: fromId }
+  for (const move of moves) {
+    const fen = result.tree[result.nodeId].fen
+    // A pasted FEN may spell a position differently from chess.js.
+    const legal = move.before === fen ? move : playUci(fen, move.lan)
+    if (!legal) break
+    result = addMove(result.tree, result.nodeId, legal)
+  }
+  return result
+}
+
 // The nodes from the root down to `nodeId`.
 export function pathTo(tree: MoveTree, nodeId: number): TreeNode[] {
   const path: TreeNode[] = []

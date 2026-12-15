@@ -1,12 +1,13 @@
 :root {
-  --text: #2b2a33;
-  --bg: #fff;
-  --surface: #f6f6f8;
-  --border: #e2e1e6;
-  --accent: #3b6fd8;
+  --text: #1d302d;
+  --bg: #f5f6f2;
+  --surface: #fff;
+  --border: #dbe2dc;
+  --accent: #126552;
+  --button: #126552;
   --ok: #1a7f37;
   --bad: #cf222e;
-  --muted: #6b6375;
+  --muted: #5c6e69;
   /* Review labels, dark enough to read on white. Badges on the board keep
      these in the dark theme too, since the board looks the same in both. */
   --badge-brilliant: #0e7c7b;
@@ -26,7 +27,7 @@
   --good: var(--badge-good);
   --book: var(--badge-book);
   --inaccuracy: var(--badge-inaccuracy);
-  --mistake: var(--badge-mistake);
+  --mistake: #a35400;
   --miss: var(--badge-miss);
   --blunder: var(--badge-blunder);
 
@@ -38,14 +39,15 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --text: #e6e6eb;
-    --bg: #16171d;
-    --surface: #1f2028;
-    --border: #2e303a;
-    --accent: #7ea2f0;
+    --text: #e5efeb;
+    --bg: #121b19;
+    --surface: #1b2825;
+    --border: #354741;
+    --accent: #80d9bc;
+    --button: #176f5a;
     --ok: #4ac26b;
     --bad: #ff6b6b;
-    --muted: #9ca3af;
+    --muted: #a2b8af;
     --brilliant: #3fd0c9;
     --great: #7aa7ff;
     --best: #5cc46d;
@@ -71,7 +73,8 @@ a {
   display: flex;
   align-items: center;
   gap: 24px;
-  padding: 12px 24px;
+  padding: 12px max(24px, (100% - 1136px) / 2);
+  background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
 
@@ -84,16 +87,21 @@ a {
 
 .app-header nav {
   display: flex;
-  gap: 16px;
+  gap: 4px;
 }
 
 .app-header nav a {
+  padding: 7px 12px;
+  border-radius: 7px;
+  font-size: 15px;
   color: var(--muted);
   text-decoration: none;
 }
 
+.app-header nav a:hover,
 .app-header nav a[aria-current='page'] {
-  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent);
   font-weight: 600;
 }
 
@@ -139,7 +147,7 @@ button {
 }
 
 button {
-  background: var(--accent);
+  background: var(--button);
   color: #fff;
   border-color: transparent;
   cursor: pointer;
@@ -206,7 +214,6 @@ button:disabled {
   width: 240px;
 }
 
-.analysis-page,
 .play-page {
   display: grid;
   grid-template-columns: minmax(0, 580px) minmax(260px, 1fr);
@@ -215,7 +222,6 @@ button:disabled {
 }
 
 @media (max-width: 760px) {
-  .analysis-page,
   .play-page {
     grid-template-columns: 1fr;
   }
@@ -300,36 +306,10 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 16px;
   font-weight: 600;
-}
-
-.engine-lines {
-  margin: 8px 0 16px;
-  font-size: 14px;
-}
-
-.engine-depth {
-  margin: 0 0 4px;
-}
-
-.engine-line {
-  padding: 4px 0;
-  border-top: 1px solid var(--border);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.engine-score {
-  display: inline-block;
-  min-width: 52px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 
 /* Moves read as text, but each one is a button. */
-.line-move,
 .tree-move {
   padding: 0 3px;
   border: 0;
@@ -338,9 +318,8 @@ button:disabled {
   color: var(--text);
 }
 
-.line-move:hover,
 .tree-move:hover {
-  background: var(--surface);
+  background: var(--border);
 }
 
 .move-list {
@@ -361,7 +340,7 @@ button:disabled {
 }
 
 .tree-move.current {
-  background: var(--accent);
+  background: var(--button);
   color: #fff;
 }
 
@@ -526,7 +505,7 @@ button:disabled {
   padding: 6px 10px;
   border: 1px solid transparent;
   border-radius: 6px;
-  background: var(--accent);
+  background: var(--button);
   color: #fff;
   text-decoration: none;
 }
@@ -641,14 +620,6 @@ button:disabled {
   stroke-width: 2;
 }
 
-.review-title {
-  margin: 0;
-}
-
-.move-comment {
-  font-weight: 400;
-}
-
 .review-progress {
   display: flex;
   align-items: center;
@@ -683,16 +654,6 @@ button:disabled {
   font-weight: 600;
 }
 
-.key-moments h3 {
-  margin: 16px 0 4px;
-  font-size: 1rem;
-}
-
-.key-moments ol {
-  margin: 0;
-  padding-left: 24px;
-}
-
 .link-button {
   padding: 0;
   border: 0;
@@ -704,8 +665,4 @@ button:disabled {
 
 .link-button:hover {
   text-decoration: underline;
-}
-
-.game-table {
-  margin-top: 16px;
 }

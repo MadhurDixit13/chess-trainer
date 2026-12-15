@@ -184,6 +184,9 @@ About Maia-3:
 
 About game review:
 
+- Review and live analysis share a board. Trying a move or continuing a
+  preview starts a temporary variation, keeping the game and its grades intact.
+  A free board for pasted games and positions lives at `#/review/board`.
 - A worker thread in the server reviews queued games one at a time. Each
   search gets 1,000,000 nodes, about 0.25 s on nine threads of this laptop.
   Where the game's move was Stockfish's best, a second search scores the best
@@ -224,8 +227,8 @@ About game review:
 ```
 Browser: web/  (React + TypeScript, built with Vite)       localhost:5173
   Chessground board · chess.js rules
-  Pages: Today · Analysis · Puzzles · Play · Review · Openings · Endgames · Lessons
-         · Settings
+  Pages: Today · Review & analysis · Puzzles · Play · Openings · Endgames
+         · Lessons · Settings
         │  HTTP + WebSocket
 Server: server/  (Python, FastAPI)                         localhost:8100
   python-chess ──► Stockfish 19 (native, all cores)

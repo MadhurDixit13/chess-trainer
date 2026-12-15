@@ -1,3 +1,4 @@
+import { favoredSide } from '../analysis/line.ts'
 import {
   type Evaluation,
   resultEvaluation,
@@ -14,6 +15,7 @@ import type {
   RatingEstimate,
   ReviewedMove,
   ReviewedPosition,
+  Score,
 } from '../api.ts'
 
 // The usual annotation symbols. Labels without one go unmarked in move lists.
@@ -149,32 +151,91 @@ export function positionEvaluation(
   return position?.score ? scoreEvaluation(position.score) : UNKNOWN_EVALUATION
 }
 
-// What to say about the move that led to `ply`, such as "Blunder (−25.7%).
-// Nf3 was best." Null until both positions around it have scores.
-export function moveComment(
-  ply: number,
-  moves: ReviewedMove[],
-  positions: ReviewedPosition[],
-): string | null {
-  const move = moves.find((reviewed) => reviewed.ply === ply)
-  if (!move) return null
-  if (move.label === 'book') return 'Book: a named opening position.'
-  if (move.label === 'best') return 'Best move.'
-  if (move.label === 'great') return 'Great: the only good move here.'
-  if (move.label === 'brilliant') return 'Brilliant: a piece sacrifice that works.'
+// Include smaller slips even when they didn't make the five key moments.
+export function needsReview(label: Label): boolean {
+  return ['inaccuracy', 'mistake', 'blunder', 'miss'].includes(label)
+}
 
-  const name = LABEL_NAMES[move.label]
-  const drop =
-    move.win_percent_drop > 0 ? ` (−${move.win_percent_drop.toFixed(1)}%)` : ''
-  let comment = `${name}${drop}.`
-  // A drop near the end of a decided game can be tiny, so say why it counts.
-  if (move.mate === 'allowed') comment = `${name}: it allows a forced mate.`
-  else if (move.mate === 'missed') comment = `${name}: it gives up a forced mate.`
-  else if (move.label === 'miss') {
-    comment = `${name}${drop}: it lets the last mistake go unpunished.`
+export function mistakes(
+  moves: ReviewedMove[],
+  startFen: string,
+  color: PlayerColor,
+): ReviewedMove[] {
+  const firstIsMine = (startFen.split(' ')[1] === 'w') === (color === 'white')
+  return moves.filter(({ ply, label }) =>
+    (ply % 2 === 1) === firstIsMine &&
+    needsReview(label),
+  )
+}
+
+export function winChance(position: ReviewedPosition, white: boolean): string {
+  const chance = position.white_win_percent
+  return (white ? chance : 100 - chance).toFixed(1) + '%'
+}
+
+// The score before the decision assumes Stockfish's best continuation.
+export function compareChoices(
+  played: string,
+  best: string,
+  before: Score,
+  after: Score,
+): string {
+  const start = before.centipawns
+  const end = after.centipawns
+  if (start === null || end === null) return ''
+  const first = favoredSide(start)
+  const second = favoredSide(end)
+  if (first === null && second === null) return ''
+  if (first === second) {
+    const stronger = Math.abs(start) > Math.abs(end)
+    return stronger
+      ? `${best} keeps more of ${first}’s advantage than ${played}.`
+      : `${played} gives ${second} a bigger advantage than ${best}.`
   }
-  const best = positions.find((position) => position.ply === ply - 1)?.best_line[0]
-  return best ? `${comment} ${best.san} was best.` : comment
+  const preferable = first
+    ? `${best} keeps ${first} ahead.`
+    : `${best} keeps the game close to even.`
+  const outcome = second
+    ? `${played} gives ${second} the advantage.`
+    : `${played} brings the game back to near equality.`
+  return `${preferable} ${outcome}`
+}
+
+// The server grades before rounding and can raise a grade's severity for mate.
+// Always explain its verdict instead of reclassifying the displayed numbers.
+export function gradeReason(move: ReviewedMove): string {
+  switch (move.label) {
+    case 'book':
+      return 'This follows a known opening sequence.'
+    case 'great':
+      return 'Every other move costs at least 10 points of win chance.'
+    case 'best':
+      return 'This is a top choice for the position.'
+    case 'brilliant':
+      return 'This offers a piece and keeps at least an equal position.'
+  }
+  if (move.mate === 'allowed') {
+    return 'This lets the other side force checkmate. That can make a move costly ' +
+      'even when the change in win chance is small.'
+  }
+  if (move.mate === 'missed') {
+    return 'There was a forced checkmate. This move gives it up.'
+  }
+  switch (move.label) {
+    case 'miss':
+      return 'The previous move offered a chance to improve. This move misses it.'
+    case 'excellent':
+      return 'This keeps the estimated win chance within 2 points of its earlier ' +
+        'value or improves it.'
+    case 'good':
+      return 'Good moves cost at least 2 but less than 5 points of win chance.'
+    case 'inaccuracy':
+      return 'An inaccuracy costs at least 5 but less than 10 percentage points.'
+    case 'mistake':
+      return 'A mistake costs at least 10 but less than 20 percentage points.'
+    case 'blunder':
+      return 'A blunder costs at least 20 percentage points of win chance.'
+  }
 }
 
 // The white area of the win graph, as SVG polygon points in a box one unit
@@ -221,17 +282,11 @@ export function opponentLabel(game: Pick<GameInfo, 'opponent' | 'opponent_rating
     : `${game.opponent} (${game.opponent_rating})`
 }
 
-// Where the analysis board opens this game, at a position.
-export function analysisHash(game: Pick<GameInfo, 'source' | 'game_id'>, ply: number) {
-  const query = new URLSearchParams({
-    source: game.source,
-    game: game.game_id,
-    ply: String(ply),
-  })
-  return `#/analysis?${query}`
-}
-
-export function reviewHash(game: Pick<GameInfo, 'source' | 'game_id'>) {
+export function reviewHash(
+  game: Pick<GameInfo, 'source' | 'game_id'>,
+  ply?: number,
+) {
   const query = new URLSearchParams({ source: game.source, game: game.game_id })
+  if (ply !== undefined) query.set('ply', String(ply))
   return `#/review?${query}`
 }

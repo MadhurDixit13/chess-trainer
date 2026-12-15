@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { fetchHealth } from './api.ts'
 import { hashPath, useLocationHash } from './location.ts'
-import { AnalysisPage } from './pages/AnalysisPage.tsx'
 import { HomePage } from './pages/HomePage.tsx'
 import { PlayPage } from './pages/PlayPage.tsx'
 import { PuzzlesPage } from './pages/PuzzlesPage.tsx'
@@ -10,10 +9,9 @@ import { SettingsPage } from './pages/SettingsPage.tsx'
 
 const PAGES = [
   { hash: '#/', label: 'Home', Page: HomePage },
-  { hash: '#/analysis', label: 'Analysis', Page: AnalysisPage },
+  { hash: '#/review', label: 'Review & analysis', Page: ReviewPage },
   { hash: '#/puzzles', label: 'Puzzles', Page: PuzzlesPage },
   { hash: '#/play', label: 'Play', Page: PlayPage },
-  { hash: '#/review', label: 'Review', Page: ReviewPage },
   { hash: '#/settings', label: 'Settings', Page: SettingsPage },
 ]
 
@@ -51,7 +49,13 @@ function ServerStatusLine() {
 }
 
 function App() {
-  const path = hashPath(useLocationHash())
+  const hash = useLocationHash()
+  const route = hashPath(hash)
+  const path = route === '#/analysis' ? '#/review' : route
+  // A link below a board can otherwise open the next page halfway down.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0)
+  }, [path])
   // A page owns the paths below it, such as #/puzzles/themes.
   const current =
     PAGES.find((page) => path === page.hash || path.startsWith(`${page.hash}/`)) ??
@@ -61,7 +65,7 @@ function App() {
     <>
       <header className="app-header">
         <a className="brand" href="#/">
-          Chess Trainer
+          <span aria-hidden="true">♞</span> Chess Trainer
         </a>
         <nav>
           {PAGES.map((page) => (
