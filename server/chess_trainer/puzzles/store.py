@@ -106,12 +106,17 @@ def unknown_themes(connection: sqlite3.Connection, themes: Sequence[str]) -> lis
     ]
 
 
-def attempted(connection: sqlite3.Connection, puzzle_ids: list[str]) -> set[str]:
-    """The ones among `puzzle_ids` I've already tried, for practice or not."""
+def already_used(connection: sqlite3.Connection, puzzle_ids: list[str]) -> set[str]:
+    """The ones among `puzzle_ids` I've tried in any trainer, or that sit in a
+    repetition set."""
+    placeholders = _placeholders(puzzle_ids)
     rows = connection.execute(
-        "SELECT puzzle_id FROM puzzle_attempt "
-        f"WHERE puzzle_id IN ({_placeholders(puzzle_ids)})",
-        puzzle_ids,
+        f"""
+        SELECT puzzle_id FROM puzzle_attempt WHERE puzzle_id IN ({placeholders})
+        UNION
+        SELECT puzzle_id FROM puzzle_set_puzzle WHERE puzzle_id IN ({placeholders})
+        """,
+        [*puzzle_ids, *puzzle_ids],
     ).fetchall()
     return {row["puzzle_id"] for row in rows}
 

@@ -540,3 +540,83 @@ export function giveUpPuzzle(
     body: JSON.stringify({ milliseconds, mode }),
   })
 }
+
+// Repetition sets: a fixed set of puzzles, solved again in faster cycles.
+// The types match server/chess_trainer/puzzles/sets.py.
+
+export type PuzzleSetCycle = {
+  // Counts from 1.
+  number: number
+  started_at: number
+  // Null until no puzzle in the set is left to try.
+  finished_at: number | null
+  attempted: number
+  solved: number
+  // Time spent on this cycle's puzzles, added up.
+  milliseconds: number
+  // A share of the previous cycle's time. Null for the first cycle.
+  target_milliseconds: number | null
+}
+
+export type PuzzleSet = {
+  id: number
+  created_at: number
+  size: number
+  // The puzzle ratings it was built from.
+  low_rating: number
+  high_rating: number
+  // Oldest first. The last is the current one.
+  cycles: PuzzleSetCycle[]
+  // The next cycle's target, once the current one is finished.
+  next_target_milliseconds: number | null
+}
+
+// The newest set, or null before I've built one.
+export function fetchCurrentPuzzleSet(): Promise<PuzzleSet | null> {
+  return request('/api/puzzle-sets/current')
+}
+
+// Builds a set a little below my rating and starts its first cycle.
+export function buildPuzzleSet(size: number): Promise<PuzzleSet> {
+  return request('/api/puzzle-sets', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ size }),
+  })
+}
+
+export function startNextCycle(setId: number): Promise<PuzzleSet> {
+  return request(`/api/puzzle-sets/${setId}/cycles`, { method: 'POST' })
+}
+
+// A puzzle of the current cycle I haven't tried yet. Null once it's finished.
+export function fetchNextSetPuzzle(setId: number): Promise<PuzzleToSolve | null> {
+  return request(`/api/puzzle-sets/${setId}/next`)
+}
+
+export function playSetPuzzleMoves(
+  setId: number,
+  puzzleId: string,
+  moves: string[],
+  milliseconds: number,
+): Promise<PuzzleVerdict> {
+  const path = `/api/puzzle-sets/${setId}/puzzles/${encodeURIComponent(puzzleId)}`
+  return request(`${path}/moves`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ moves, milliseconds }),
+  })
+}
+
+export function giveUpSetPuzzle(
+  setId: number,
+  puzzleId: string,
+  milliseconds: number,
+): Promise<PuzzleVerdict> {
+  const path = `/api/puzzle-sets/${setId}/puzzles/${encodeURIComponent(puzzleId)}`
+  return request(`${path}/give-up`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ milliseconds }),
+  })
+}

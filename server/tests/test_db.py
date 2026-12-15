@@ -57,12 +57,11 @@ def test_migration_3_removes_voided_games_saved_earlier(tmp_path: Path) -> None:
     assert uuids == ["real"]
 
 
-def test_practice_saved_before_modes_existed_was_themed(tmp_path: Path) -> None:
+def test_migration_10_marks_earlier_practice_as_themed(tmp_path: Path) -> None:
     connection = db.connect(tmp_path / "old.db")
-    version = len(db.MIGRATIONS) - 1
-    for script in db.MIGRATIONS[:version]:
+    for script in db.MIGRATIONS[:9]:
         connection.executescript(script)
-    connection.execute(f"PRAGMA user_version = {version}")
+    connection.execute("PRAGMA user_version = 9")
     for puzzle_id, rated in [("rated", 1), ("practiced", 0)]:
         connection.execute(
             """

@@ -160,8 +160,8 @@ def choose_puzzle(
     rating: float,
     themes: list[str],
 ) -> store.PuzzleRecord | None:
-    """A random puzzle near my rating that I haven't tried, with one of
-    `themes` if there are any. The window widens when it runs out, as it can
+    """A random puzzle near my rating that I haven't tried or put in a set,
+    with one of `themes` if there are any. The window widens when it runs out, as it can
     past the highest or lowest puzzle ratings, or for a rare theme."""
     center = round(rating)
     below, above = WINDOW_BELOW, WINDOW_ABOVE
@@ -170,9 +170,10 @@ def choose_puzzle(
             puzzles, center - below, center + above, CANDIDATES, themes
         )
         if candidates:
-            tried = store.attempted(connection, [puzzle.id for puzzle in candidates])
+            ids = [candidate.id for candidate in candidates]
+            used = store.already_used(connection, ids)
             for puzzle in candidates:
-                if puzzle.id not in tried:
+                if puzzle.id not in used:
                     return puzzle
         below, above = below * 2, above * 2
     return None
@@ -213,16 +214,34 @@ def finish(
     return MoveVerdict(
         status="solved" if solved else "failed",
         solution=solution_moves(puzzle),
-        puzzle=PuzzleDetails(
-            rating=puzzle.rating,
-            themes=puzzle.themes.split(),
-            game_url=puzzle.game_url,
-        ),
+        puzzle=puzzle_details(puzzle),
         rating=RatingChange(
             before=round(before.rating),
             after=round((after if rated else before).rating),
             rated=rated,
         ),
+    )
+
+
+def puzzle_details(puzzle: store.PuzzleRecord) -> PuzzleDetails:
+    return PuzzleDetails(
+        rating=puzzle.rating, themes=puzzle.themes.split(), game_url=puzzle.game_url
+    )
+
+
+def puzzle_to_solve(puzzle: store.PuzzleRecord) -> PuzzleToSolve:
+    board = chess.Board(puzzle.fen)
+    moves = puzzle.moves.split()
+    first_move = board.parse_uci(moves[0])
+    first_san = board.san(first_move)
+    board.push(first_move)
+    return PuzzleToSolve(
+        id=puzzle.id,
+        fen=puzzle.fen,
+        first_move=LineMove(uci=first_move.uci(), san=first_san),
+        color="white" if board.turn == chess.WHITE else "black",
+        # The opponent's first move, then mine and theirs in turn, ending with mine.
+        moves_to_find=len(moves) // 2,
     )
 
 
@@ -266,19 +285,7 @@ def next_puzzle(
         raise HTTPException(
             status_code=404, detail=f"No new puzzles {which}are left near your rating."
         )
-    board = chess.Board(puzzle.fen)
-    moves = puzzle.moves.split()
-    first_move = board.parse_uci(moves[0])
-    first_san = board.san(first_move)
-    board.push(first_move)
-    return PuzzleToSolve(
-        id=puzzle.id,
-        fen=puzzle.fen,
-        first_move=LineMove(uci=first_move.uci(), san=first_san),
-        color="white" if board.turn == chess.WHITE else "black",
-        # The opponent's first move, then mine and theirs in turn, ending with mine.
-        moves_to_find=len(moves) // 2,
-    )
+    return puzzle_to_solve(puzzle)
 
 
 @router.post("/{puzzle_id}/moves")

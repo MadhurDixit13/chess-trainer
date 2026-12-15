@@ -178,6 +178,50 @@ MIGRATIONS = [
     -- Until now, practice always meant themed puzzles.
     UPDATE puzzle_attempt SET mode = 'themes' WHERE rated = 0;
     """,
+    # Repetition sets: a fixed set of puzzles, solved again in faster cycles.
+    """
+    CREATE TABLE puzzle_set (
+        id INTEGER PRIMARY KEY,
+        created_at INTEGER NOT NULL,
+        -- The puzzle ratings it was built from.
+        low_rating INTEGER NOT NULL,
+        high_rating INTEGER NOT NULL
+    ) STRICT;
+
+    -- Puzzles are named by id only, since make puzzles rebuilds puzzles.db.
+    CREATE TABLE puzzle_set_puzzle (
+        set_id INTEGER NOT NULL REFERENCES puzzle_set (id) ON DELETE CASCADE,
+        puzzle_id TEXT NOT NULL,
+        PRIMARY KEY (set_id, puzzle_id)
+    ) STRICT;
+
+    -- Other trainers skip any puzzle in a set.
+    CREATE INDEX puzzle_set_puzzle_by_puzzle ON puzzle_set_puzzle (puzzle_id);
+
+    CREATE TABLE puzzle_set_cycle (
+        set_id INTEGER NOT NULL REFERENCES puzzle_set (id) ON DELETE CASCADE,
+        -- Counts from 1.
+        number INTEGER NOT NULL,
+        started_at INTEGER NOT NULL,
+        -- Null until every puzzle in the set has an attempt.
+        finished_at INTEGER,
+        PRIMARY KEY (set_id, number)
+    ) STRICT;
+
+    -- My first try at each puzzle in a cycle. Later tries don't count.
+    CREATE TABLE puzzle_set_attempt (
+        set_id INTEGER NOT NULL,
+        cycle INTEGER NOT NULL,
+        puzzle_id TEXT NOT NULL,
+        solved INTEGER NOT NULL,
+        -- From the puzzle appearing to its end.
+        milliseconds INTEGER NOT NULL,
+        finished_at INTEGER NOT NULL,
+        PRIMARY KEY (set_id, cycle, puzzle_id),
+        FOREIGN KEY (set_id, cycle)
+            REFERENCES puzzle_set_cycle (set_id, number) ON DELETE CASCADE
+    ) STRICT;
+    """,
 ]
 
 

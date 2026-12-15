@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { BotGame, PlayerColor } from '../api.ts'
+import { formatDuration } from '../format.ts'
 
 // Values use Chess.com's format: seconds, then seconds added per move.
 export const TIME_CONTROLS: { value: string | null; label: string }[] = [
@@ -21,12 +22,7 @@ export function formatClock(milliseconds: number): string {
   if (clamped < 10_000) {
     return `0:0${(Math.floor(clamped / 100) / 10).toFixed(1)}`
   }
-  const totalSeconds = Math.floor(clamped / 1000)
-  const hours = Math.floor(totalSeconds / 3600)
-  const minutes = Math.floor((totalSeconds % 3600) / 60)
-  const seconds = String(totalSeconds % 60).padStart(2, '0')
-  if (hours > 0) return `${hours}:${String(minutes).padStart(2, '0')}:${seconds}`
-  return `${minutes}:${seconds}`
+  return formatDuration(clamped)
 }
 
 export function clockOf(
