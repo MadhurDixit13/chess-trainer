@@ -433,6 +433,9 @@ export function requestReview(
 // Rated puzzles. The server checks each move and keeps my rating. The types
 // match server/chess_trainer/puzzles/routes.py.
 
+// The trainer an attempt came from. Only rated puzzles change my rating.
+export type PuzzleMode = 'rated' | 'themes' | 'calculation'
+
 export type PuzzleRating = {
   rating: number
   deviation: number
@@ -450,6 +453,8 @@ export type PuzzleToSolve = {
   first_move: { uci: string; san: string }
   // The side I play.
   color: PlayerColor
+  // How many moves of mine the solution has.
+  moves_to_find: number
 }
 
 export type PuzzleVerdict = {
@@ -462,6 +467,24 @@ export type PuzzleVerdict = {
   puzzle: { rating: number; themes: string[]; game_url: string } | null
   // `rated` is false for a puzzle I'd tried before.
   rating: { before: number; after: number; rated: boolean } | null
+}
+
+// Where a calculated line went wrong.
+export type LineMistake = {
+  // Its place in my line, counted from 0.
+  ply: number
+  // "move" is one of my moves, "defense" a reply I expected.
+  kind: 'move' | 'defense'
+  // What to play there instead. Null when no move there saves the line.
+  better: { uci: string; san: string } | null
+}
+
+export type PuzzleLineVerdict = PuzzleVerdict & {
+  status: 'solved' | 'failed'
+  mistake: LineMistake | null
+  // Where my line left Lichess's with a reply that defends as well. Stockfish
+  // judged the rest. Null if it never did.
+  left_solution_at: number | null
 }
 
 export function fetchPuzzleRating(): Promise<PuzzleRating> {
@@ -482,12 +505,26 @@ export function playPuzzleMoves(
   id: string,
   moves: string[],
   milliseconds: number,
-  practice: boolean,
+  mode: 'rated' | 'themes',
 ): Promise<PuzzleVerdict> {
   return request(`/api/puzzles/${encodeURIComponent(id)}/moves`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ moves, milliseconds, practice }),
+    body: JSON.stringify({ moves, milliseconds, mode }),
+  })
+}
+
+// Sends the whole line I calculated, both sides' moves, for calculation mode.
+// It's practice, so my rating stays as it is.
+export function checkPuzzleLine(
+  id: string,
+  moves: string[],
+  milliseconds: number,
+): Promise<PuzzleLineVerdict> {
+  return request(`/api/puzzles/${encodeURIComponent(id)}/line`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ moves, milliseconds }),
   })
 }
 
@@ -495,11 +532,11 @@ export function playPuzzleMoves(
 export function giveUpPuzzle(
   id: string,
   milliseconds: number,
-  practice: boolean,
+  mode: PuzzleMode,
 ): Promise<PuzzleVerdict> {
   return request(`/api/puzzles/${encodeURIComponent(id)}/give-up`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ milliseconds, practice }),
+    body: JSON.stringify({ milliseconds, mode }),
   })
 }

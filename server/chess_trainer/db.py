@@ -170,6 +170,14 @@ MIGRATIONS = [
     -- 0 for practice. Its rating columns keep my rating as it was.
     ALTER TABLE puzzle_attempt ADD COLUMN rated INTEGER NOT NULL DEFAULT 1;
     """,
+    # Which trainer each attempt came from, so the Today page can tell when I
+    # last practiced calculation.
+    """
+    ALTER TABLE puzzle_attempt ADD COLUMN mode TEXT NOT NULL DEFAULT 'rated'
+        CHECK (mode IN ('rated', 'themes', 'calculation'));
+    -- Until now, practice always meant themed puzzles.
+    UPDATE puzzle_attempt SET mode = 'themes' WHERE rated = 0;
+    """,
 ]
 
 

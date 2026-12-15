@@ -9,7 +9,8 @@ from pydantic import BaseModel, Field
 from chess_trainer.analysis.live import LineMove
 from chess_trainer.db import get_connection
 from chess_trainer.play.game import Color
-from chess_trainer.puzzles import glicko, store
+from chess_trainer.play.routes import engine_errors
+from chess_trainer.puzzles import calculation, glicko, store
 from chess_trainer.puzzles.solve import IllegalMoveError, check_moves, start_position
 
 router = APIRouter(prefix="/puzzles")
@@ -18,6 +19,13 @@ Connection = Annotated[sqlite3.Connection, Depends(get_connection)]
 
 # None until make puzzles builds data/puzzles.db.
 Puzzles = Annotated[sqlite3.Connection | None, Depends(store.get_puzzles_connection)]
+
+
+def get_line_evaluator() -> calculation.Evaluate:
+    return calculation.line_evaluator.evaluate
+
+
+LineEvaluator = Annotated[calculation.Evaluate, Depends(get_line_evaluator)]
 
 # Puzzles come from this far below my rating to this far above, so most are
 # at or a little above my level.
@@ -46,6 +54,8 @@ class PuzzleToSolve(BaseModel):
     first_move: LineMove
     # The side I play.
     color: Color
+    # How many moves of mine the solution has.
+    moves_to_find: int
 
 
 class MovesRequest(BaseModel):
@@ -53,13 +63,19 @@ class MovesRequest(BaseModel):
     moves: list[str] = Field(min_length=1)
     # Time since the puzzle appeared, as the page measured it.
     milliseconds: int | None = Field(default=None, ge=0)
-    # True for practice, such as themed puzzles, which leaves my rating alone.
-    practice: bool = False
+    # Calculation mode sends its whole line to /line instead.
+    mode: Literal["rated", "themes"] = "rated"
+
+
+class LineRequest(BaseModel):
+    # My whole line as UCI, both sides' moves, from the opponent's first move on.
+    moves: list[str] = Field(min_length=1)
+    milliseconds: int | None = Field(default=None, ge=0)
 
 
 class GiveUpRequest(BaseModel):
     milliseconds: int | None = Field(default=None, ge=0)
-    practice: bool = False
+    mode: store.PuzzleMode = "rated"
 
 
 class PuzzleRating(BaseModel):
@@ -94,6 +110,22 @@ class MoveVerdict(BaseModel):
     solution: list[LineMove] | None = None
     puzzle: PuzzleDetails | None = None
     rating: RatingChange | None = None
+
+
+class LineMistake(BaseModel):
+    # Its place in my line, counted from 0.
+    ply: int
+    # "move" is one of my moves, "defense" a reply I expected.
+    kind: calculation.MistakeKind
+    # What to play there instead. Null when no move there saves the line.
+    better: LineMove | None
+
+
+class LineVerdict(MoveVerdict):
+    mistake: LineMistake | None
+    # Where my line left Lichess's with a reply that defends as well. Stockfish
+    # judged the rest. Null if it never did.
+    left_solution_at: int | None
 
 
 def require_puzzles(puzzles: sqlite3.Connection | None) -> sqlite3.Connection:
@@ -162,12 +194,12 @@ def finish(
     puzzle: store.PuzzleRecord,
     solved: bool,
     milliseconds: int | None,
-    practice: bool,
+    mode: store.PuzzleMode,
 ) -> MoveVerdict:
-    """Saves the attempt, rates it if it's my first try and not practice, and
+    """Saves the attempt, rates it if it's my first try at a rated puzzle, and
     shows the answer."""
     before, _ = store.current_rating(connection)
-    after = before if practice else rate(before, puzzle, solved)
+    after = rate(before, puzzle, solved) if mode == "rated" else before
     saved = store.save_attempt(
         connection,
         puzzle,
@@ -175,9 +207,9 @@ def finish(
         milliseconds=milliseconds,
         finished_at=int(time.time()),
         rating=after,
-        rated=not practice,
+        mode=mode,
     )
-    rated = saved and not practice
+    rated = saved and mode == "rated"
     return MoveVerdict(
         status="solved" if solved else "failed",
         solution=solution_moves(puzzle),
@@ -235,7 +267,8 @@ def next_puzzle(
             status_code=404, detail=f"No new puzzles {which}are left near your rating."
         )
     board = chess.Board(puzzle.fen)
-    first_move = board.parse_uci(puzzle.moves.split()[0])
+    moves = puzzle.moves.split()
+    first_move = board.parse_uci(moves[0])
     first_san = board.san(first_move)
     board.push(first_move)
     return PuzzleToSolve(
@@ -243,6 +276,8 @@ def next_puzzle(
         fen=puzzle.fen,
         first_move=LineMove(uci=first_move.uci(), san=first_san),
         color="white" if board.turn == chess.WHITE else "black",
+        # The opponent's first move, then mine and theirs in turn, ending with mine.
+        moves_to_find=len(moves) // 2,
     )
 
 
@@ -264,7 +299,51 @@ def play_moves(
             reply=LineMove(uci=verdict.reply.uci(), san=verdict.reply_san),
         )
     solved = verdict.status == "solved"
-    return finish(connection, puzzle, solved, request.milliseconds, request.practice)
+    return finish(connection, puzzle, solved, request.milliseconds, request.mode)
+
+
+@router.post("/{puzzle_id}/line")
+def check_line(
+    puzzle_id: str,
+    request: LineRequest,
+    connection: Connection,
+    puzzles: Puzzles,
+    evaluate: LineEvaluator,
+) -> LineVerdict:
+    """Judges the whole line I calculated, for calculation mode. It's practice,
+    so my rating stays as it is."""
+    puzzle = find_puzzle(puzzles, puzzle_id)
+    try:
+        with engine_errors("Stockfish"):
+            judged = calculation.judge_line(
+                puzzle.fen, puzzle.moves.split(), request.moves, evaluate
+            )
+    except IllegalMoveError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from None
+    verdict = finish(
+        connection, puzzle, judged.solved, request.milliseconds, "calculation"
+    )
+    return LineVerdict(
+        **verdict.model_dump(),
+        mistake=line_mistake(puzzle, request.moves, judged.mistake),
+        left_solution_at=judged.left_solution_at,
+    )
+
+
+def line_mistake(
+    puzzle: store.PuzzleRecord,
+    line: list[str],
+    mistake: calculation.Mistake | None,
+) -> LineMistake | None:
+    if mistake is None:
+        return None
+    better = None
+    if mistake.better is not None:
+        board = start_position(puzzle.fen, puzzle.moves.split())
+        for uci in line[: mistake.ply]:
+            board.push_uci(uci)
+        better = LineMove(uci=mistake.better.uci(), san=board.san(mistake.better))
+    return LineMistake(ply=mistake.ply, kind=mistake.kind, better=better)
 
 
 @router.post("/{puzzle_id}/give-up")
@@ -273,4 +352,4 @@ def give_up(
 ) -> MoveVerdict:
     """Shows the solution. It counts as a miss."""
     puzzle = find_puzzle(puzzles, puzzle_id)
-    return finish(connection, puzzle, False, request.milliseconds, request.practice)
+    return finish(connection, puzzle, False, request.milliseconds, request.mode)
