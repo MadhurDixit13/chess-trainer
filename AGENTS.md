@@ -31,7 +31,7 @@ server/chess_trainer/   FastAPI app
   analysis/             live Stockfish over a WebSocket; PGN into a move tree
   chesscom/             Chess.com client, game import, storage, routes
   puzzles/              builds data/puzzles.db; rated puzzles with Glicko-2;
-                        calculation mode's line judge
+                        calculation mode's line judge; repetition sets
   openings/             builds data/openings.db; find_opening names a position
   play/                 games against Maia or Stockfish, kept in data/app.db as PGN
   lichess/              explorer and tablebase clients, cached in data/
@@ -43,7 +43,8 @@ web/src/
   analysis/             move tree, live engine hook, evaluation bar
   board/                Board component (Chessground) and chess.js helpers
   play/                 clock and game helpers for the Play page
-  puzzles/              puzzle helpers, shared puzzle parts, the Lichess themes
+  puzzles/              puzzle helpers, the shared solver and other puzzle
+                        parts, the Lichess themes
   review/               review helpers and the win chance graph
   pages/                one component per page
   App.tsx               header and page switching
@@ -174,6 +175,9 @@ data/                   git-ignored: databases, the Lichess cache, downloads
   - The FEN is the position before the opponent's move. Play `Moves[0]`
     automatically; the solution starts at `Moves[1]`.
   - In mate puzzles, accept any move that mates.
+  - Only the player's moves are unique. In 60 of 100 long puzzles, a
+    defender's reply had another within half a pawn, so never grade a reply
+    I predicted against Lichess's line.
 - **lichess-org/chess-openings:**
   - The TSV files on GitHub have only `eco`, `name` and `pgn`. The `uci` and
     `epd` columns its README lists exist only in the generated `dist/`, so the
@@ -216,6 +220,9 @@ data/                   git-ignored: databases, the Lichess cache, downloads
 - **python-chess scores a checkmated position as mate 0 for both sides**, so
   `.mate()` can't tell who won. Compare the score with `Cp(0)` instead, as
   `review.judge` does.
+- **Win chance can't rank moves in a lost position.** It stops near 0 or 100
+  past about nine pawns, so every reply there loses only a few points. Add a
+  limit in centipawns, as `calculation.defends_as_well` does.
 - **React's StrictMode runs every effect twice in development.** A request an
   effect sends must be safe to send twice, as queuing a review is.
 - **zsh ties `path` to `PATH`.** A shell loop variable named `path` empties

@@ -47,8 +47,8 @@ This file is the issue tracker. The plan behind it is in [PLAN.md](PLAN.md).
 |---|---|---|
 | CT-013 | Rated puzzle trainer with my own puzzle rating | done |
 | CT-014 | Themed puzzle practice | done |
-| CT-015 | Calculation mode | doing |
-| CT-016 | Repetition sets (Woodpecker-style) | todo |
+| CT-015 | Calculation mode | done |
+| CT-016 | Repetition sets (Woodpecker-style) | doing |
 | CT-017 | Timed puzzle sprint | todo |
 
 ### M3: Review and mistake bank
@@ -244,7 +244,13 @@ last did one.
 Build a fixed set of puzzles, solve it, then repeat the same set in cycles,
 each with less time. Repeating the same patterns turns them into instant
 recognition, which is the idea behind the Woodpecker method. Only the method is
-borrowed: the puzzles are Lichess's, and nothing comes from the book.
+borrowed: the puzzles are Lichess's, and nothing comes from the book. A set is
+50, 100 or 200 puzzles rated up to 300 below my puzzle rating, none of them
+seen in another trainer, and the other trainers skip them from then on. Each
+cycle shows every puzzle once in a new order and aims for half the previous
+cycle's solving time, a target rather than a limit. Only a cycle's first try
+at a puzzle counts, and sets leave my rating alone. They live at
+`#/puzzles/sets`.
 
 ### CT-017: Timed puzzle sprint
 

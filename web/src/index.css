@@ -451,6 +451,15 @@ button:disabled {
   margin-top: 4px;
 }
 
+/* Hidden behind a click, so a new set isn't built by accident. */
+.new-set {
+  margin-top: 32px;
+}
+
+.new-set summary {
+  cursor: pointer;
+}
+
 /* Stays in view while scrolling through the themes. */
 .theme-bar {
   position: sticky;

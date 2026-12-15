@@ -188,7 +188,7 @@ export function PuzzleCalculationPage() {
     }
   }
 
-  const modeLine = <PuzzleMode themes={[]} calculation />
+  const modeLine = <PuzzleMode trainer="calculation" />
   if (attempt === null) {
     return (
       <section>
