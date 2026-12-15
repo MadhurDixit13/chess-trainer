@@ -1,6 +1,7 @@
 import { Chess, DEFAULT_POSITION } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import {
+  addLine,
   addMove,
   createTree,
   deleteMove,
@@ -73,6 +74,30 @@ describe('addMove', () => {
     play(start, ROOT, ['e4'])
 
     expect(start).toEqual(createTree(DEFAULT_POSITION))
+  })
+})
+
+describe('addLine', () => {
+  it('keeps the recorded game intact when exploring an alternative and reply', () => {
+    const game = play(createTree(DEFAULT_POSITION), ROOT, ['e4', 'e5']).tree
+    const board = new Chess(game[1].fen)
+    const moves = [board.move('c5'), board.move('Nf3')]
+    const { tree, nodeId } = addLine(game, 1, moves)
+
+    expect(text(game)).toBe('1. e4 e5')
+    expect(text(tree)).toBe('1. e4 e5 (1... c5 2. Nf3)')
+    expect(uciMoves(tree, nodeId)).toEqual(['e2e4', 'c7c5', 'g1f3'])
+    expect(addLine(tree, 1, moves).tree).toBe(tree)
+    expect(text(deleteMove(tree, 3))).toBe(text(game))
+  })
+
+  it('reuses the actual move when exploring a reply from a preview', () => {
+    const game = play(createTree(DEFAULT_POSITION), ROOT, ['e4', 'e5']).tree
+    const board = new Chess()
+    const moves = [board.move('e4'), board.move('c5')]
+    const { tree, nodeId } = addLine(game, ROOT, moves)
+    expect(tree[nodeId].parentId).toBe(1)
+    expect(tree[1].children).toEqual([2, nodeId])
   })
 })
 

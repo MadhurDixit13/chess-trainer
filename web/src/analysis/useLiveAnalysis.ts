@@ -11,8 +11,6 @@ const RETRY_MILLISECONDS = 2000
 export type LiveAnalysis = {
   // The reply for the position asked about last. Null until it arrives.
   current: AnalysisUpdate | null
-  // The newest reply, even for an older position, so the bar doesn't jump.
-  latest: AnalysisUpdate | null
   error: string | null
 }
 
@@ -27,13 +25,18 @@ export function useLiveAnalysis(
   const lastIdRef = useRef(0)
   const [connection, setConnection] = useState(0)
   const [connected, setConnected] = useState(false)
-  const [requestId, setRequestId] = useState<number | null>(null)
+  const [requested, setRequested] = useState<{
+    id: number
+    fen: string
+    movesKey: string
+  } | null>(null)
   const [latest, setLatest] = useState<AnalysisUpdate | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   // Opens the socket. Bumping `connection` opens a new one after a drop, such
   // as when make dev restarts the server on a save.
   useEffect(() => {
+    if (!enabled) return
     const socket = new WebSocket(liveAnalysisUrl())
     socketRef.current = socket
     // Like the ignore flag for fetches: a closed effect handles nothing.
@@ -75,9 +78,12 @@ export function useLiveAnalysis(
     return () => {
       active = false
       window.clearTimeout(retryTimer)
+      socketRef.current = null
+      setConnected(false)
+      setRequested(null)
       socket.close()
     }
-  }, [connection])
+  }, [connection, enabled])
 
   // A string, so a new array with the same moves doesn't send again.
   const movesKey = moves.join(' ')
@@ -86,24 +92,22 @@ export function useLiveAnalysis(
   useEffect(() => {
     const socket = socketRef.current
     if (!connected || socket === null) return
-    let request: AnalysisRequest
-    if (enabled) {
-      lastIdRef.current += 1
-      request = {
-        type: 'analyse',
-        id: lastIdRef.current,
-        fen,
-        moves: movesKey === '' ? [] : movesKey.split(' '),
-      }
-      setRequestId(lastIdRef.current)
-    } else {
-      request = { type: 'stop' }
-      setRequestId(null)
+    if (!enabled || socket.readyState !== WebSocket.OPEN) return
+    lastIdRef.current += 1
+    const request: AnalysisRequest = {
+      type: 'analyse',
+      id: lastIdRef.current,
+      fen,
+      moves: movesKey === '' ? [] : movesKey.split(' '),
     }
+    setRequested({ id: lastIdRef.current, fen, movesKey })
     setError(null)
     socket.send(JSON.stringify(request))
   }, [connected, enabled, fen, movesKey])
 
-  const current = latest !== null && latest.id === requestId ? latest : null
-  return { current, latest, error }
+  // The effect sends after render. Hide the old line on that first render too.
+  const current =
+    enabled && requested?.fen === fen && requested.movesKey === movesKey &&
+    latest?.id === requested.id ? latest : null
+  return { current, error }
 }

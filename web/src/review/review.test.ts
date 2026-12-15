@@ -2,12 +2,14 @@ import { DEFAULT_POSITION } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import type { ReviewedMove, ReviewedPosition } from '../api.ts'
 import {
-  analysisHash,
+  compareChoices,
   LABEL_ORDER,
   labelBadge,
   labelCounts,
   labelsByPly,
-  moveComment,
+  gradeReason,
+  mistakes,
+  winChance,
   positionEvaluation,
   ratingText,
   resultLabel,
@@ -92,53 +94,55 @@ describe('positionEvaluation', () => {
   })
 })
 
-describe('moveComment', () => {
-  const positions = [position(0, 50, { uci: 'g1f3', san: 'Nf3' }), position(1, 30)]
-
-  it('names the label, the drop and the better move', () => {
-    const moves = [move(1, { label: 'blunder', win_percent_drop: 25.66 })]
-
-    expect(moveComment(1, moves, positions)).toBe('Blunder (−25.7%). Nf3 was best.')
-  })
-
-  it('explains a label that comes from a forced mate', () => {
-    const moves = [move(1, { label: 'mistake', mate: 'allowed', win_percent_drop: 1 })]
-
-    expect(moveComment(1, moves, positions)).toBe(
-      'Mistake: it allows a forced mate. Nf3 was best.',
+describe('move coaching', () => {
+  it('compares the engine’s best continuation with the played move', () => {
+    const before = { centipawns: 132, mate: null }
+    const after = { centipawns: -67, mate: null }
+    expect(compareChoices('Nxe5', 'Nxd4', before, after)).toBe(
+      'Nxd4 keeps White ahead. Nxe5 gives Black the advantage.',
     )
   })
 
-  it('says what a miss let go', () => {
-    const missedMate = [move(1, { label: 'miss', mate: 'missed', win_percent_drop: 12 })]
-    const unpunished = [move(1, { label: 'miss', win_percent_drop: 12 })]
-
-    expect(moveComment(1, missedMate, positions)).toBe(
-      'Miss: it gives up a forced mate. Nf3 was best.',
-    )
-    expect(moveComment(1, unpunished, positions)).toBe(
-      'Miss (−12.0%): it lets the last mistake go unpunished. Nf3 was best.',
-    )
+  it('keeps a smaller lead distinct from a change of leader', () => {
+    const before = { centipawns: 132, mate: null }
+    const after = { centipawns: 31, mate: null }
+    expect(compareChoices('played', 'best', before, after))
+      .toContain('keeps more of White’s advantage')
+    expect(compareChoices('played', 'best', after, before))
+      .toContain('gives White a bigger advantage')
   })
 
-  it('praises good moves without naming another', () => {
-    expect(moveComment(1, [move(1, { label: 'best' })], positions)).toBe('Best move.')
-    expect(moveComment(1, [move(1, { label: 'great' })], positions)).toBe(
-      'Great: the only good move here.',
-    )
-    expect(moveComment(1, [move(1, { label: 'book' })], positions)).toBe(
-      'Book: a named opening position.',
-    )
+  it('uses the server grade even when the displayed drop rounds up', () => {
+    const nearTen = move(1, { label: 'inaccuracy', win_percent_drop: 10 })
+    expect(gradeReason(nearTen)).toContain('5 but less than 10')
+    expect(gradeReason(move(1, { label: 'mistake' }))).toContain('10 but less than 20')
+    expect(gradeReason(move(1, { label: 'blunder' }))).toContain('at least 20')
   })
 
-  it('leaves out the drop when the move gained', () => {
-    const moves = [move(1, { label: 'excellent', win_percent_drop: -0.4 })]
-
-    expect(moveComment(1, moves, positions)).toBe('Excellent. Nf3 was best.')
+  it('distinguishes missing mate, allowing mate and missing a chance', () => {
+    const miss = move(1, { label: 'miss' })
+    expect(gradeReason(miss)).toContain('previous move')
+    expect(gradeReason({ ...miss, mate: 'missed' })).toContain('gives it up')
+    expect(gradeReason(move(1, { label: 'mistake', mate: 'allowed' })))
+      .toContain('other side force checkmate')
   })
 
-  it('says nothing before the move is reviewed', () => {
-    expect(moveComment(1, [], positions)).toBeNull()
+  it('reports the win chance for the mover', () => {
+    expect(winChance(position(1, 82.4), true)).toBe('82.4%')
+    expect(winChance(position(1, 82.4), false)).toBe('17.6%')
+  })
+
+  it('includes only the player’s slips, even small ones', () => {
+    const moves = [
+      move(1, { label: 'inaccuracy' }),
+      move(2, { label: 'mistake' }),
+      move(3, { label: 'miss' }),
+      move(4, { label: 'blunder' }),
+      move(5, { label: 'excellent' }),
+    ]
+    expect(mistakes(moves, DEFAULT_POSITION, 'white')).toEqual([moves[0], moves[2]])
+    const blackFirst = '4k3/8/8/8/8/8/8/4K3 b - - 0 1'
+    expect(mistakes(moves, blackFirst, 'white')).toEqual([moves[1], moves[3]])
   })
 })
 
@@ -167,11 +171,11 @@ describe('resultLabel', () => {
 })
 
 describe('hashes', () => {
-  it('address a game on the review and analysis pages', () => {
+  it('open a game at the first slip or at a chosen move', () => {
     const game = { source: 'chesscom' as const, game_id: 'a-b' }
 
     expect(reviewHash(game)).toBe('#/review?source=chesscom&game=a-b')
-    expect(analysisHash(game, 14)).toBe('#/analysis?source=chesscom&game=a-b&ply=14')
+    expect(reviewHash(game, 14)).toBe('#/review?source=chesscom&game=a-b&ply=14')
   })
 })
 

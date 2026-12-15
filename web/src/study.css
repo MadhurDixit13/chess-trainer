@@ -1,0 +1,686 @@
+.brand,
+.study-row,
+.study-heading,
+.study-actions,
+.candidate-actions,
+.moment-nav > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand {
+  letter-spacing: -0.6px;
+  font-weight: 720;
+  white-space: nowrap;
+}
+
+.brand span {
+  color: white;
+  background: var(--button);
+  border-radius: 9px;
+  width: 36px;
+  font: 29px/36px Georgia, serif;
+  text-align: center;
+}
+
+.status-up::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+main:has(.study, .game-list) {
+  max-width: 1136px;
+}
+
+.study,
+.game-list,
+.activities {
+  --tint: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.study :is(button, a),
+.game-list a,
+.activities a {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.study a:hover,
+.game-list a:hover {
+  text-decoration: underline;
+}
+
+.study button:enabled:hover,
+.study .button-link:hover {
+  filter: brightness(1.08);
+}
+
+.study button.quiet,
+.move-controls button,
+.line-switch button,
+.line-steps button {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.study button.quiet:enabled:hover,
+.move-controls button:enabled:hover,
+.line-switch button:hover,
+.line-steps button:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  filter: none;
+}
+
+.study-actions {
+  flex-wrap: wrap;
+}
+
+.study-heading,
+.study-row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.study-heading {
+  margin: 0 0 20px;
+  gap: 12px;
+}
+
+.study-heading h2 {
+  margin: 0 0 3px;
+  font-size: 28px;
+  line-height: 1.25;
+  letter-spacing: -0.9px;
+  overflow-wrap: anywhere;
+}
+
+.study-heading > div:first-child {
+  min-width: 0;
+}
+
+.breadcrumb {
+  display: inline-block;
+  margin-bottom: 5px;
+  font-size: 14px;
+}
+
+.study-card,
+.activities a,
+.games-list {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 2px 4px #12291e05;
+}
+
+.study-card {
+  padding: 18px 20px;
+}
+
+.study-card h3 {
+  font-size: 20px;
+  line-height: 1.3;
+  letter-spacing: -0.5px;
+  margin: 0;
+}
+
+.study p {
+  margin: 10px 0;
+}
+
+.study small {
+  font-size: 13px;
+  display: block;
+}
+
+.analysis-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1.23fr) minmax(390px, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: 18px 28px;
+  align-items: start;
+}
+
+.study-panel {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  font-size: 14px;
+}
+
+.study-position {
+  min-width: 0;
+}
+
+.analysis-board,
+.ledger {
+  scroll-margin-top: 12px;
+}
+
+.analysis-board .board {
+  min-width: 0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.bar-space {
+  flex: 0 0 28px;
+}
+
+.arrow-caption,
+.board-hint {
+  text-align: center;
+  color: var(--muted);
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+.arrow-caption:empty {
+  margin: 0;
+}
+
+.arrow-caption span {
+  font: bold 18px/1 system-ui;
+  color: #4681ed;
+}
+
+.move-controls {
+  display: grid;
+  grid-template-columns: 1fr 2fr 2fr 1fr;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.move-controls button {
+  min-height: 40px;
+}
+
+.study .graph {
+  grid-column: 1;
+  font-size: 14px;
+}
+
+.moment-nav {
+  font-weight: 650;
+}
+
+.moment-nav > div {
+  gap: 5px;
+}
+
+.moment-nav button:first-child {
+  min-width: 36px;
+}
+
+.grade {
+  border-radius: 7px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  padding: 4px 9px;
+}
+
+.chances {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  margin-top: 12px;
+  color: var(--muted);
+}
+
+.comparison {
+  font-size: 16px;
+}
+
+.study .grade-reason {
+  margin: 4px 0 6px;
+  color: var(--muted);
+}
+
+.chances b {
+  color: var(--text);
+  font-size: 16px;
+}
+
+.loss,
+.result-loss {
+  color: var(--bad);
+}
+
+.gain,
+.result-win {
+  color: var(--ok);
+}
+
+.line-choice {
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--bg);
+  color: var(--text);
+  text-align: left;
+  margin-top: 9px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.study .line-choice:hover {
+  border-color: var(--accent);
+  filter: none;
+}
+
+.line-choice strong {
+  display: block;
+  font-size: 15px;
+  margin-bottom: 3px;
+}
+
+.line-choice > span:first-child > span {
+  font-weight: 400;
+}
+
+.line-choice.best,
+.top-choice {
+  background: var(--tint);
+}
+
+.preview-action,
+.best strong,
+.top-choice strong,
+.eyebrow,
+.game-open {
+  color: var(--accent);
+}
+
+.preview-action {
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.coach small,
+.preview small {
+  margin-top: 12px;
+}
+
+.analysis-links {
+  flex-wrap: wrap;
+}
+
+.exploration {
+  padding: 12px 14px;
+  background: var(--tint);
+  border-radius: 10px;
+}
+
+.exploration strong {
+  font-size: 16px;
+}
+
+.study .move-list {
+  max-height: 160px;
+  padding: 0;
+  margin: 12px 0;
+  border: 0;
+}
+
+.study .tree-move {
+  font-size: 15px;
+  padding: 2px 5px;
+}
+
+.study-tabs,
+.line-switch {
+  display: flex;
+  gap: 6px;
+}
+
+.study-tabs {
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
+}
+
+.study-tabs button {
+  background: transparent;
+  color: var(--muted);
+  border-width: 0 0 2px;
+  border-radius: 0;
+  padding: 0 8px 10px;
+}
+
+.study-tabs button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ledger {
+  padding-bottom: 8px;
+}
+
+.stats table {
+  width: 100%;
+  margin: 16px 0;
+  line-height: 1.9;
+}
+
+.stats tr {
+  border-bottom: 1px solid var(--border);
+}
+
+.moments {
+  max-height: 230px;
+  overflow-y: auto;
+}
+
+.moments button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  text-align: left;
+  padding: 10px 6px;
+  background: transparent;
+  color: var(--text);
+}
+
+.moments button:hover,
+.moments button[aria-current] {
+  background: var(--tint);
+}
+
+.moments button span:last-child {
+  text-align: right;
+}
+
+.engine-toggle {
+  margin: 0;
+  font-size: 16px;
+}
+
+.engine-toggle input {
+  margin: 0;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--button);
+}
+
+.candidate {
+  padding: 12px 14px;
+  margin-top: 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+}
+
+.candidate strong {
+  font-size: 16px;
+}
+
+.candidate p {
+  margin: 5px 0 10px;
+}
+
+.candidate-actions {
+  gap: 18px;
+}
+
+.score-guide {
+  margin-top: 14px;
+}
+
+.score-guide summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.eyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.preview h3 {
+  margin: 14px 0 5px;
+}
+
+.step-description {
+  min-height: 3em;
+  font-size: 16px;
+}
+
+.preview-controls {
+  display: grid;
+  grid-template-columns: 1fr auto 1.5fr;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.line-steps {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 190px;
+  overflow-y: auto;
+  padding: 2px;
+  margin: 14px 0;
+}
+
+.line-steps button[aria-pressed='true'],
+.line-switch button[aria-pressed='true'] {
+  color: white;
+  background: var(--button);
+}
+
+.game-row {
+  display: grid;
+  grid-template-columns: 24px 2fr 1fr 1fr auto;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 22px;
+  color: var(--text);
+}
+
+.game-list .game-row {
+  font-weight: 500;
+}
+
+.game-row + .game-row {
+  border-top: 1px solid var(--border);
+}
+
+.games-list {
+  overflow: hidden;
+  margin-bottom: 22px;
+}
+
+.game-row small {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.side-piece {
+  font: 26px/1 Georgia, serif;
+}
+
+.game-list .game-row:hover,
+.activities a:hover {
+  background: var(--tint);
+  text-decoration: none;
+}
+
+.activities {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.activities a {
+  padding: 18px 20px;
+}
+
+.activities span {
+  display: block;
+  font: 34px/1.4 Georgia, serif;
+}
+
+.activities strong {
+  font-size: 18px;
+}
+
+.activities p {
+  margin: 6px 0 0;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+@media (max-width: 920px) {
+  .app-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .app-header nav {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .game-row {
+    gap: 6px 12px;
+    grid-template-columns: 24px 1fr auto;
+  }
+
+  .game-row > span:nth-child(3) {
+    grid-column: 2;
+  }
+
+  .game-open {
+    grid-area: 1 / 3;
+    text-align: right;
+  }
+}
+
+@media (max-width: 800px) {
+  .analysis-page {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .study-position,
+  .study-panel,
+  .graph {
+    width: 100%;
+  }
+
+  .study-position {
+    max-width: 540px;
+    align-self: center;
+  }
+
+  .activities {
+    grid-template-columns: 1fr;
+  }
+
+  .activities span {
+    float: left;
+    margin-right: 14px;
+  }
+
+  .activities p {
+    margin-left: 48px;
+  }
+}
+
+@media (max-width: 600px) {
+  main {
+    padding: 16px 12px;
+  }
+
+  .app-header {
+    padding: 10px 12px 6px;
+  }
+
+  .app-header nav {
+    gap: 0;
+    flex-wrap: wrap;
+  }
+
+  .app-header nav a {
+    padding: 6px 4px;
+    font-size: 13px;
+  }
+
+  .study-heading {
+    margin-bottom: 14px;
+    font-size: 14px;
+  }
+
+  .study-heading h2 {
+    font-size: 23px;
+  }
+
+  .study-card {
+    padding: 14px;
+  }
+
+  .analysis-board .eval-bar,
+  .bar-space {
+    flex-basis: 22px;
+  }
+
+  .game-row {
+    grid-template-columns: 1fr auto;
+    padding: 14px 12px;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+
+  .game-row small {
+    font-size: 12px;
+  }
+
+  .side-piece {
+    display: none;
+  }
+
+  .game-open {
+    grid-area: 1 / 2;
+  }
+
+  .game-row > span:nth-child(3) {
+    grid-column: 1;
+  }
+
+  .study-tabs button {
+    padding-inline: 4px;
+  }
+
+  .study .line-choice {
+    flex-direction: column;
+    align-items: start;
+    gap: 6px;
+  }
+
+  .connect-form {
+    flex-wrap: wrap;
+  }
+}

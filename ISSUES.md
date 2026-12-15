@@ -48,7 +48,7 @@ This file is the issue tracker. The plan behind it is in [PLAN.md](PLAN.md).
 | CT-013 | Rated puzzle trainer with my own puzzle rating | done |
 | CT-014 | Themed puzzle practice | done |
 | CT-015 | Calculation mode | done |
-| CT-016 | Repetition sets (Woodpecker-style) | doing |
+| CT-016 | Repetition sets (Woodpecker-style) | done |
 | CT-017 | Timed puzzle sprint | todo |
 
 ### M3: Review and mistake bank
@@ -60,6 +60,7 @@ This file is the issue tracker. The plan behind it is in [PLAN.md](PLAN.md).
 | CT-020 | Mistake bank on spaced repetition | todo |
 | CT-021 | Weakness report | todo |
 | CT-039 | Review: label badges on the board, accuracy by phase, played-like rating | done |
+| CT-040 | Explain move grades and walk through Stockfish's lines | done |
 
 ### M4: Openings
 
@@ -429,3 +430,10 @@ the way Lichess splits a game. Estimate the rating each side's play looks like
 from a straight line through accuracy and rating in my reviewed, rated rapid
 Chess.com games; Chess.com doesn't publish its own method. These show at a
 glance where a game went wrong and how far below my level I played.
+
+### CT-040: Explain move grades and walk through Stockfish's lines
+
+Start reviews at a move worth revisiting and explain its grade from the
+mover's side. Compare the move played with Stockfish's choice and step through
+both continuations on the board. Let me play a variation from any review
+position, including a line preview, and return to the same graded move.
