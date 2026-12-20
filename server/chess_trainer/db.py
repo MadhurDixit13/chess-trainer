@@ -222,6 +222,39 @@ MIGRATIONS = [
             REFERENCES puzzle_set_cycle (set_id, number) ON DELETE CASCADE
     ) STRICT;
     """,
+    # Timed sprints: short puzzles against the clock, each a little harder.
+    """
+    CREATE TABLE puzzle_sprint (
+        id INTEGER PRIMARY KEY,
+        started_at INTEGER NOT NULL,
+        -- The clock's starting time.
+        seconds INTEGER NOT NULL,
+        -- My puzzle rating at the start. The puzzles climb from below it.
+        rating INTEGER NOT NULL,
+        -- Null until the clock runs out. A sprint left open was abandoned.
+        finished_at INTEGER
+    ) STRICT;
+
+    -- Each puzzle I finished in a sprint, in the order I met them.
+    -- Puzzles are named by id only, since make puzzles rebuilds puzzles.db.
+    CREATE TABLE puzzle_sprint_attempt (
+        id INTEGER PRIMARY KEY,
+        sprint_id INTEGER NOT NULL
+            REFERENCES puzzle_sprint (id) ON DELETE CASCADE,
+        puzzle_id TEXT NOT NULL,
+        -- The puzzle's rating when I met it.
+        puzzle_rating INTEGER NOT NULL,
+        solved INTEGER NOT NULL,
+        -- From the puzzle appearing to its end.
+        milliseconds INTEGER NOT NULL,
+        finished_at INTEGER NOT NULL,
+        UNIQUE (sprint_id, puzzle_id)
+    ) STRICT;
+
+    -- Other trainers skip any puzzle I've met in a sprint.
+    CREATE INDEX puzzle_sprint_attempt_by_puzzle
+        ON puzzle_sprint_attempt (puzzle_id);
+    """,
 ]
 
 

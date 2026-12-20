@@ -159,12 +159,14 @@ def choose_puzzle(
     puzzles: sqlite3.Connection,
     rating: float,
     themes: list[str],
+    below: int = WINDOW_BELOW,
+    above: int = WINDOW_ABOVE,
 ) -> store.PuzzleRecord | None:
-    """A random puzzle near my rating that I haven't tried or put in a set,
-    with one of `themes` if there are any. The window widens when it runs out, as it can
-    past the highest or lowest puzzle ratings, or for a rare theme."""
+    """A random puzzle rated from `below` under `rating` to `above` over it,
+    that no trainer has used, with one of `themes` if there are any. The
+    window widens when it runs out, as it can past the highest or lowest
+    puzzle ratings, or for a rare theme."""
     center = round(rating)
-    below, above = WINDOW_BELOW, WINDOW_ABOVE
     for _ in range(WIDENINGS):
         candidates = store.random_puzzles(
             puzzles, center - below, center + above, CANDIDATES, themes
