@@ -620,3 +620,89 @@ export function giveUpSetPuzzle(
     body: JSON.stringify({ milliseconds }),
   })
 }
+
+// Timed sprints: short puzzles against the clock, each a little harder. The
+// page keeps the clock. The types match
+// server/chess_trainer/puzzles/sprints.py and sprint_routes.py.
+
+// The clock's starting time: three or five minutes.
+export type SprintSeconds = 180 | 300
+
+export type PuzzleSprint = {
+  id: number
+  started_at: number
+  seconds: SprintSeconds
+  // My puzzle rating at the start. The puzzles climb from below it.
+  rating: number
+  // Null until the clock runs out.
+  finished_at: number | null
+  solved: number
+  missed: number
+  // The highest rated puzzle I solved. Null before the first.
+  top_rating: number | null
+}
+
+export type SprintBestScore = { seconds: SprintSeconds; solved: number }
+
+export type SprintHistory = {
+  // One for each clock time I've finished a sprint at.
+  best: SprintBestScore[]
+  // Newest first.
+  recent: PuzzleSprint[]
+}
+
+// A puzzle I finished in a sprint, with its solution to step through.
+export type SprintPuzzle = {
+  puzzle: PuzzleToSolve
+  rating: number
+  solved: boolean
+  milliseconds: number
+  // Starts after the opponent's first move.
+  solution: { uci: string; san: string }[]
+}
+
+export type SprintResult = {
+  sprint: PuzzleSprint
+  // The most I'd solved at this clock time before this sprint. Null for my
+  // first.
+  previous_best: number | null
+  // In the order I met them.
+  puzzles: SprintPuzzle[]
+}
+
+export function fetchSprintHistory(): Promise<SprintHistory> {
+  return request('/api/puzzle-sprints')
+}
+
+export function startSprint(seconds: SprintSeconds): Promise<PuzzleSprint> {
+  return request('/api/puzzle-sprints', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ seconds }),
+  })
+}
+
+// A new short puzzle, a step harder for each one I've finished.
+export function fetchNextSprintPuzzle(sprintId: number): Promise<PuzzleToSolve> {
+  return request(`/api/puzzle-sprints/${sprintId}/next`)
+}
+
+export function playSprintPuzzleMoves(
+  sprintId: number,
+  puzzleId: string,
+  moves: string[],
+  milliseconds: number,
+): Promise<PuzzleVerdict> {
+  const path = `/api/puzzle-sprints/${sprintId}/puzzles/${encodeURIComponent(puzzleId)}`
+  return request(`${path}/moves`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ moves, milliseconds }),
+  })
+}
+
+// Ends the sprint once the clock runs out. Ending it again gives the same
+// result.
+export function finishSprint(sprintId: number): Promise<SprintResult> {
+  return request(`/api/puzzle-sprints/${sprintId}/finish`, { method: 'POST' })
+}

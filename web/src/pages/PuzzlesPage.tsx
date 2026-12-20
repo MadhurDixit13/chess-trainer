@@ -18,13 +18,15 @@ import {
   THEMES_PATH,
 } from '../puzzles/puzzle.ts'
 import { SETS_PATH } from '../puzzles/sets.ts'
+import { SPRINT_PATH } from '../puzzles/sprint.ts'
 import { PuzzleCalculationPage } from './PuzzleCalculationPage.tsx'
 import { PuzzleSetsPage } from './PuzzleSetsPage.tsx'
+import { PuzzleSprintPage } from './PuzzleSprintPage.tsx'
 import { PuzzleThemesPage } from './PuzzleThemesPage.tsx'
 
 // Rated puzzles at #/puzzles, practice at #/puzzles?themes=fork,pin, the
-// theme picker at #/puzzles/themes, calculation at #/puzzles/calculation and
-// repetition sets at #/puzzles/sets.
+// theme picker at #/puzzles/themes, calculation at #/puzzles/calculation,
+// repetition sets at #/puzzles/sets and the sprint at #/puzzles/sprint.
 export function PuzzlesPage() {
   const hash = useLocationHash()
   const themesParam = hashParam(hash, 'themes')
@@ -34,6 +36,7 @@ export function PuzzlesPage() {
   if (path === THEMES_PATH) return <PuzzleThemesPage chosen={themes} />
   if (path === CALCULATION_PATH) return <PuzzleCalculationPage />
   if (path === SETS_PATH) return <PuzzleSetsPage />
+  if (path === SPRINT_PATH) return <PuzzleSprintPage />
   // A new key starts a fresh trainer when the themes change.
   return <PuzzleTrainer key={themes.join(',')} themes={themes} />
 }

@@ -49,7 +49,7 @@ This file is the issue tracker. The plan behind it is in [PLAN.md](PLAN.md).
 | CT-014 | Themed puzzle practice | done |
 | CT-015 | Calculation mode | done |
 | CT-016 | Repetition sets (Woodpecker-style) | done |
-| CT-017 | Timed puzzle sprint | todo |
+| CT-017 | Timed puzzle sprint | done |
 
 ### M3: Review and mistake bank
 
@@ -255,8 +255,16 @@ at a puzzle counts, and sets leave my rating alone. They live at
 
 ### CT-017: Timed puzzle sprint
 
-Solve as many puzzles as possible in a few minutes, with difficulty rising as I
-go. It trains speed under time pressure and works as a warm-up.
+Solve as many puzzles as possible in three or five minutes, with difficulty
+rising as I go. It trains speed under time pressure and works as a warm-up.
+The first puzzle is 600 below my puzzle rating and each one after it 25
+higher. Only puzzles with one or two moves of mine come up, since calculation
+mode has the long ones. A miss takes 10 seconds off the clock, because
+without a cost, guessing fast beats thinking. The page keeps the clock, and
+the server judges each move and keeps each sprint's score, so the Today page
+can tell when I last did one. Sprints leave my rating alone. They skip
+puzzles I've seen in any trainer, and the other trainers skip sprint puzzles
+from then on. The sprint lives at `#/puzzles/sprint`.
 
 ### CT-018: Game review with Stockfish
 
