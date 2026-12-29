@@ -9,14 +9,8 @@ import chess.engine
 from pydantic import BaseModel
 
 from chess_trainer.review.game import line_from, stored_score
-from chess_trainer.review.judge import judge_mate, terminal_score
-from chess_trainer.review.labels import (
-    Label,
-    LabeledMove,
-    drop_label,
-    mover_win_percent,
-    worse,
-)
+from chess_trainer.review.judge import terminal_score
+from chess_trainer.review.labels import Label, LabeledMove, label_other_move
 from chess_trainer.review.store import GameKey, PositionRecord, game_columns
 
 
@@ -180,11 +174,6 @@ def grade_move_now(
         after = terminal_score(after_board)
     if after is None:
         return None
-    mover = before_board.turn
     before = stored_score(before_position, before_board)
-    drop = round(mover_win_percent(before, mover) - mover_win_percent(after, mover), 1)
     best_line = line_from(before_board, before_position.best_line)
-    # Any mate is best, even where Stockfish's line has another.
-    if after_board.is_checkmate() or best_line[:1] == [move]:
-        return "best", drop
-    return worse(drop_label(drop), judge_mate(before, after, mover)), drop
+    return label_other_move(before_board, after_board, before, after, best_line)

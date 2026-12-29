@@ -1,5 +1,5 @@
 import type { RevealedNote, ThinkFirst, ThinkFirstMoment } from '../api.ts'
-import { LABEL_NAMES, needsReview } from './review.ts'
+import { labelText } from './review.ts'
 
 // The longest note the server keeps.
 export const MAX_NOTE_LENGTH = 2000
@@ -47,8 +47,5 @@ export function choosingText(state: ThinkFirst): string {
 export function gradeText(note: RevealedNote): string {
   const label = note.move_now_label
   if (label === null) return 'not graded yet'
-  const drop = note.move_now_drop
-  // A mate allowed or missed can cost nothing on the win chance scale.
-  if (!needsReview(label) || drop === null || drop <= 0) return LABEL_NAMES[label]
-  return `${LABEL_NAMES[label]} · −${drop.toFixed(1)} pts`
+  return labelText(label, note.move_now_drop)
 }

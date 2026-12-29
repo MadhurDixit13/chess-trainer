@@ -293,6 +293,64 @@ MIGRATIONS = [
     FROM game_review
     WHERE finished_at IS NOT NULL;
     """,
+    # The mistake bank: my mistakes from reviewed games, as cards that come
+    # back on a spaced-repetition schedule.
+    """
+    CREATE TABLE mistake_card (
+        id INTEGER PRIMARY KEY,
+        -- Exactly one of these two names the game.
+        chesscom_uuid TEXT REFERENCES chesscom_game (uuid) ON DELETE CASCADE,
+        bot_game_id INTEGER REFERENCES bot_game (id) ON DELETE CASCADE,
+        -- The position after my move, as in a review's key moments.
+        ply INTEGER NOT NULL,
+        -- The position before my move, which the card asks me to play.
+        fen TEXT NOT NULL,
+        -- The opponent's move that led there, as UCI. Null when the game
+        -- started there.
+        opponent_move TEXT,
+        -- The move I played in the game, as UCI, with its label and how far
+        -- it dropped my win percent when the card was made.
+        played TEXT NOT NULL,
+        label TEXT NOT NULL,
+        win_percent_drop REAL NOT NULL,
+        -- Stockfish's best line from the position, as UCI moves split by
+        -- spaces, and its score from White's side.
+        best_line TEXT NOT NULL,
+        centipawns INTEGER,
+        mate INTEGER,
+        created_at INTEGER NOT NULL,
+        -- Set when I take the card out of the bank.
+        removed_at INTEGER,
+        -- When the card comes back. A new card is due at once.
+        due INTEGER NOT NULL,
+        -- FSRS's memory of the card. All null until my first rated answer.
+        stability REAL,
+        difficulty REAL,
+        last_review INTEGER,
+        CHECK ((chesscom_uuid IS NULL) != (bot_game_id IS NULL)),
+        CHECK ((centipawns IS NULL) != (mate IS NULL)),
+        -- One card for each mistake. Nulls never clash, so each rule only
+        -- binds its own kind of game.
+        UNIQUE (chesscom_uuid, ply),
+        UNIQUE (bot_game_id, ply)
+    ) STRICT;
+
+    -- Each answer I gave to a card.
+    CREATE TABLE mistake_answer (
+        id INTEGER PRIMARY KEY,
+        card_id INTEGER NOT NULL REFERENCES mistake_card (id) ON DELETE CASCADE,
+        -- As UCI. Null when I asked to see the answer.
+        move TEXT,
+        -- Null while a right answer waits for me to rate it.
+        rating TEXT CHECK (rating IN ('again', 'hard', 'good', 'easy')),
+        answered_at INTEGER NOT NULL
+    ) STRICT;
+
+    CREATE INDEX mistake_answer_by_card ON mistake_answer (card_id);
+
+    -- When the review's mistakes went into the bank. Null before.
+    ALTER TABLE game_review ADD COLUMN banked_at INTEGER;
+    """,
 ]
 
 

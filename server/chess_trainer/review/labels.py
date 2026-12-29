@@ -189,6 +189,28 @@ def _label_move(
     )
 
 
+def label_other_move(
+    before_board: chess.Board,
+    after_board: chess.Board,
+    before: chess.engine.Score,
+    after: chess.engine.Score,
+    best_line: list[chess.Move],
+) -> tuple[Label, float]:
+    """The label for a move that wasn't played in the game, and how far it
+    drops the mover's win percent. The scores are from White's side.
+
+    It's judged like a game move, but it can't be great or brilliant: those
+    need searches that only the review makes.
+    """
+    mover = before_board.turn
+    drop = mover_win_percent(before, mover) - mover_win_percent(after, mover)
+    # Any mate is best, even where Stockfish's line has another.
+    if after_board.is_checkmate() or best_line[:1] == [after_board.peek()]:
+        return "best", round(drop, 1)
+    label = worse(drop_label(drop), judge_mate(before, after, mover))
+    return label, round(drop, 1)
+
+
 def mover_win_percent(score: chess.engine.Score, mover: chess.Color) -> float:
     """The mover's win percent, given a score from White's side."""
     white = white_win_percent(score)

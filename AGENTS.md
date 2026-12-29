@@ -28,6 +28,7 @@ server/chess_trainer/   FastAPI app
   db.py                 data/app.db: connections and migrations
   engines.py            starts Stockfish and Maia
   settings.py           reads LICHESS_TOKEN from the environment or .env
+  scheduling.py         FSRS through py-fsrs: when a card comes back
   analysis/             live Stockfish over a WebSocket; PGN into a move tree
   chesscom/             Chess.com client, game import, storage, routes
   puzzles/              builds data/puzzles.db; rated puzzles with Glicko-2;
@@ -38,6 +39,8 @@ server/chess_trainer/   FastAPI app
   lichess/              explorer and tablebase clients, cached in data/
   review/               game review: a Stockfish worker, Chess.com-style labels,
                         think-first notes
+  mistakes/             the mistake bank: cards from my reviewed games, and
+                        Stockfish's verdict on my answers
 server/scripts/         scripts run by hand: python -m scripts.<name>
 server/tests/           pytest; fakes.py holds the fake Chess.com
 web/src/
@@ -48,6 +51,7 @@ web/src/
   puzzles/              puzzle helpers, the shared solver and other puzzle
                         parts, the Lichess themes
   review/               review helpers, the win chance graph, think-first
+  mistakes/             mistake bank helpers
   pages/                one component per page
   App.tsx               header and page switching
 data/                   git-ignored: databases, the Lichess cache, downloads

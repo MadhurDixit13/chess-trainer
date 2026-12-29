@@ -4,7 +4,7 @@ A personal, open-source web app that runs on my laptop and trains me from
 **1400 to 2000 Chess.com rapid**. It costs nothing to run. Every engine, library
 and dataset below is free.
 
-Last updated 2026-12-07. Work is tracked in [ISSUES.md](ISSUES.md). How to work
+Last updated 2026-12-29. Work is tracked in [ISSUES.md](ISSUES.md). How to work
 on the code, and the traps we've hit, is in [AGENTS.md](AGENTS.md).
 
 ## Decisions
@@ -226,6 +226,34 @@ About game review:
   "Skip to Stockfish" reveals it at once. The move I'd play now gets one search
   at the review's size, so its grade compares fairly with the game's moves. It
   can't be great or brilliant, since those need the review's extra searches.
+
+About the mistake bank:
+
+- A card is the position before one of my mistakes, misses or blunders, with
+  Stockfish's line and score as they were when the card was made. Reviewing
+  the game again, or changing a label's cutoff, leaves the card alone.
+- A move becomes a card only if it cost at least 10 points of win chance or
+  gave up a forced mate. Win chance hardly moves in a lost position, so any
+  answer there would pass. My first 31 reviewed games gave 118 cards, about
+  four a game.
+- Games are banked when the bank is read, not when a review finishes or is
+  revealed. One path then covers old games, new ones, and games I revealed
+  while Stockfish was still working.
+- An answer is right when a review would call it best, excellent or good.
+  Stockfish's own move needs no search, and neither does the move I played in
+  the game. Any other move gets one search at the review's size.
+- A right answer is saved first and rated second. Judging the move again at
+  rating time could flip the verdict, since two searches of one position
+  rarely agree exactly: the same move cost 7.3 points in one and 7.0 in the
+  next.
+- FSRS runs with py-fsrs's default weights and its 90% target for recall, but
+  without same-day steps and without random fuzz. A first "good" comes back in
+  2 days, then 11, 46 and 163. "Again" comes back the next day.
+- A card is due on its day, not at its second. One I answer at 9 in the
+  morning is due from midnight on its day, so the next morning's session at 8
+  still gets it. Days follow the laptop's clock.
+- At most 10 new cards start in a day, from my newest game first. Cards I've
+  seen before always come first.
 
 ## Architecture
 
