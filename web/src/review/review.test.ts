@@ -8,7 +8,7 @@ import {
   labelCounts,
   labelsByPly,
   gradeReason,
-  mistakes,
+  toRevisit,
   winChance,
   positionEvaluation,
   ratingText,
@@ -140,9 +140,22 @@ describe('move coaching', () => {
       move(4, { label: 'blunder' }),
       move(5, { label: 'excellent' }),
     ]
-    expect(mistakes(moves, DEFAULT_POSITION, 'white')).toEqual([moves[0], moves[2]])
+    expect(toRevisit(moves, DEFAULT_POSITION, 'white')).toEqual([moves[0], moves[2]])
     const blackFirst = '4k3/8/8/8/8/8/8/4K3 b - - 0 1'
-    expect(mistakes(moves, blackFirst, 'white')).toEqual([moves[1], moves[3]])
+    expect(toRevisit(moves, blackFirst, 'white')).toEqual([moves[1], moves[3]])
+  })
+
+  it('adds the player’s moves with think-first notes, even good ones', () => {
+    const moves = [
+      move(1, { label: 'great' }),
+      move(2, { label: 'best' }),
+      move(3, { label: 'mistake' }),
+    ]
+    const noted = new Set([1, 2])
+    expect(toRevisit(moves, DEFAULT_POSITION, 'white', noted)).toEqual([
+      moves[0],
+      moves[2],
+    ])
   })
 })
 

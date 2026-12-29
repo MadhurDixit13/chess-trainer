@@ -14,6 +14,7 @@ import {
 import {
   fetchGameReview,
   fetchReviewGames,
+  fetchThinkFirst,
   type GameKind,
   type GameReview,
   type GameSource,
@@ -22,8 +23,10 @@ import {
   type PlayedLike,
   type Review,
   requestReview,
+  type ThinkFirst,
 } from '../api.ts'
 import { MoveCoach } from '../review/MoveCoach.tsx'
+import { ThinkFirstNote, ThinkFirstView } from '../review/ThinkFirst.tsx'
 import { isGameOver, moveLabel, positionStatus } from '../board/rules.ts'
 import { formatDate, messageOf } from '../format.ts'
 import { hashParam, hashPath, useLocationHash } from '../location.ts'
@@ -35,13 +38,14 @@ import {
   LABEL_ORDER,
   labelCounts,
   labelsByPly,
-  mistakes,
+  needsReview,
   opponentLabel,
   PHASE_NAMES,
   positionEvaluation,
   ratingText,
   resultLabel,
   reviewHash,
+  toRevisit,
 } from '../review/review.ts'
 import { playHash } from '../play/game.ts'
 import { AnalysisPage } from './AnalysisPage.tsx'
@@ -198,6 +202,7 @@ export function GameList({ recent = false }: { recent?: boolean }) {
 function accuracyCell(game: ListedGame): string {
   if (game.review_status === 'pending') return 'Reviewing…'
   if (game.review_status === 'failed') return 'Failed'
+  if (game.review_status === 'done' && !game.revealed) return 'Think first'
   return game.my_accuracy === null ? '' : `${game.my_accuracy.toFixed(1)}% accuracy`
 }
 
@@ -208,7 +213,39 @@ type GameReviewViewProps = {
   initialAnalysis: number | null
 }
 
-function GameReviewView({
+// Think first until I ask for Stockfish's verdict, then the review. The
+// think-first view never asks for the review, so it can't show a grade.
+function GameReviewView(props: GameReviewViewProps) {
+  const { source, gameId } = props
+  const [thinkFirst, setThinkFirst] = useState<ThinkFirst | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let ignore = false
+    fetchThinkFirst(source, gameId).then(
+      (state) => {
+        if (!ignore) setThinkFirst(state)
+      },
+      (caught: unknown) => {
+        if (!ignore) setError(messageOf(caught))
+      },
+    )
+    return () => {
+      ignore = true
+    }
+  }, [source, gameId])
+
+  if (thinkFirst === null) {
+    if (error) return <p className="error">{error}</p>
+    return <p className="muted">Loading…</p>
+  }
+  if (!thinkFirst.revealed) {
+    return <ThinkFirstView initial={thinkFirst} onReveal={setThinkFirst} />
+  }
+  return <StockfishReview {...props} />
+}
+
+function StockfishReview({
   source, gameId, initialPly, initialAnalysis,
 }: GameReviewViewProps) {
   const [game, setGame] = useState<GameReview | null>(null)
@@ -289,8 +326,9 @@ function GameStudy({
 }: GameStudyProps) {
   const review = game.review
   const labels = useMemo(() => labelsByPly(review?.moves ?? []), [review])
+  const notedPlies = new Set(game.notes.map((note) => note.ply))
   const focus = review?.status === 'done'
-    ? mistakes(review.moves, game.start_fen, game.color)
+    ? toRevisit(review.moves, game.start_fen, game.color, notedPlies)
     : []
   const [selected, setSelected] = useState<number | null>(
     initialPly !== null && tree[Number(initialPly)]
@@ -350,6 +388,7 @@ function GameStudy({
 
   const node = tree[currentPly]
   const returnMove = node.move && moveLabel(node.move.before, node.move.san, true)
+  const note = game.notes.find((noted) => noted.ply === currentPly)
   const position = review?.positions.find((scored) => scored.ply === currentPly)
   const previous = focus.findLast(({ ply }) => ply < currentPly)
   const next = focus.find(({ ply }) => ply > currentPly)
@@ -482,6 +521,9 @@ function GameStudy({
               </div>
             </div>
           )}
+          {!exploring && note && node.move && (
+            <ThinkFirstNote note={note} fen={node.move.before} />
+          )}
           {!exploring && review && (
             <MoveCoach
               review={review}
@@ -543,10 +585,13 @@ function GameStudy({
                       <b>{moveLabel(move.before, move.san, true)}</b>
                       <span className={`label-${label}`}>{LABEL_NAMES[label]}</span>
                       <span>
+                        {notedPlies.has(ply) && (
+                          <span title="You wrote a note here first">✎ </span>
+                        )}
                         {review.key_moments.includes(ply) && (
                           <span title="One of your costliest moves">★ </span>
                         )}
-                        {win_percent_drop > 0
+                        {!needsReview(label) ? null : win_percent_drop > 0
                           ? `−${win_percent_drop.toFixed(1)} pts`
                           : 'Mate'}
                       </span>

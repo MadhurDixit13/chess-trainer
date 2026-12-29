@@ -56,7 +56,7 @@ This file is the issue tracker. The plan behind it is in [PLAN.md](PLAN.md).
 | ID | Title | Status |
 |---|---|---|
 | CT-018 | Game review with Stockfish | done |
-| CT-019 | Think-first review mode | todo |
+| CT-019 | Think-first review mode | doing |
 | CT-020 | Mistake bank on spaced repetition | todo |
 | CT-021 | Weakness report | todo |
 | CT-039 | Review: label badges on the board, accuracy by phase, played-like rating | done |
@@ -283,6 +283,14 @@ Before the engine shows anything, I write my own notes at the key moments:
 what I was thinking and what I'd play now. Then I compare them with Stockfish.
 Reviewing with the engine first teaches very little; analyzing on my own first
 builds the skill I actually use in games.
+
+Stockfish reviews the game in the background and picks the moments: the key
+moments, plus up to two of my great or brilliant moves, so a moment doesn't
+give away that I went wrong there. Until I reveal the game, its page and the
+game list show no grade, score, best move or accuracy. Stockfish scores the
+move I'd play now when I save it, and the reveal grades it like a game move.
+Revealing locks my notes. Games reviewed before this feature count as already
+revealed.
 
 ### CT-020: Mistake bank on spaced repetition
 

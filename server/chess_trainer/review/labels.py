@@ -165,7 +165,7 @@ def _label_move(
     elif played_best:
         label = "best"
     else:
-        label = _worse(drop_label(drop), judge_mate(before, after, mover))
+        label = worse(drop_label(drop), judge_mate(before, after, mover))
 
     if label in ("best", "excellent"):
         # Where the best move was played, the alternative is the second best.
@@ -202,7 +202,7 @@ def drop_label(drop: float) -> Label:
     return "blunder"
 
 
-def _worse(label: Label, mate_judgment: Judgment | None) -> Label:
+def worse(label: Label, mate_judgment: Judgment | None) -> Label:
     """A forced mate allowed or missed can be worse than the drop says."""
     if mate_judgment is None:
         return label

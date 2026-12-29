@@ -221,6 +221,11 @@ About game review:
 - Scores are saved per position, and labels are worked out when a review is
   read, so changing a threshold never needs Stockfish again. Accuracy is saved
   when a review finishes, so lists of games can show it.
+- Every new game opens think-first. Stockfish picks the moments, and the page
+  asks only for positions until I reveal the game, so no grade can leak.
+  "Skip to Stockfish" reveals it at once. The move I'd play now gets one search
+  at the review's size, so its grade compares fairly with the game's moves. It
+  can't be great or brilliant, since those need the review's extra searches.
 
 ## Architecture
 

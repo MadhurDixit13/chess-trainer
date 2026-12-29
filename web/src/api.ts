@@ -324,7 +324,9 @@ export type GameInfo = {
 
 export type ListedGame = GameInfo & {
   review_status: 'pending' | 'done' | 'failed' | null
+  // Null until I ask for Stockfish's verdict after thinking first.
   my_accuracy: number | null
+  revealed: boolean
 }
 
 export type ReviewedPosition = {
@@ -345,8 +347,10 @@ export type ReviewedMove = {
   win_percent_drop: number
 }
 
+export type ReviewStatus = 'waiting' | 'reviewing' | 'done' | 'failed'
+
 export type Review = {
-  status: 'waiting' | 'reviewing' | 'done' | 'failed'
+  status: ReviewStatus
   error: string | null
   reviews_ahead: number
   nodes: number
@@ -397,12 +401,26 @@ export type PlayedLike = {
   games_needed: number
 }
 
+// My think-first note at one moment, next to Stockfish's grade.
+export type RevealedNote = {
+  // The position after my move.
+  ply: number
+  thinking: string
+  move_now: { uci: string; san: string } | null
+  // Graded like a game move. Null without a move, or until the review is done.
+  move_now_label: Label | null
+  // How far it drops my win percent, out of 100.
+  move_now_drop: number | null
+}
+
 export type GameReview = GameInfo & {
   // Chess.com's own accuracy for me, for games reviewed there.
   chesscom_accuracy: number | null
   start_fen: string
   moves: { uci: string; san: string }[]
   review: Review | null
+  // My think-first notes, in game order.
+  notes: RevealedNote[]
 }
 
 // The newest 50 finished games after `offset`.
@@ -428,6 +446,67 @@ export function requestReview(
 ): Promise<GameReview> {
   const query = again ? '?again=true' : ''
   return request(`${reviewPath(source, gameId)}/review${query}`, { method: 'POST' })
+}
+
+// Think-first review: my notes at a game's moments before Stockfish's verdict
+// shows. The types match server/chess_trainer/review/think_first_routes.py.
+
+export type ThinkFirstMoment = {
+  // The position after my move, as in a review's key moments.
+  ply: number
+  thinking: string
+  // Null until I pick one.
+  move_now: { uci: string; san: string } | null
+}
+
+// Holds no grades, scores or best moves, so nothing gives the verdict away.
+export type ThinkFirst = GameInfo & {
+  start_fen: string
+  moves: { uci: string; san: string }[]
+  // True once I've asked for Stockfish's verdict. My notes are locked then.
+  revealed: boolean
+  // Null until the review that picks the moments is queued.
+  review_status: ReviewStatus | null
+  review_error: string | null
+  reviews_ahead: number
+  positions_scored: number
+  position_count: number
+  // In game order. Empty until the review is done, and once I've revealed it.
+  moments: ThinkFirstMoment[]
+}
+
+function thinkFirstPath(source: GameSource, gameId: string): string {
+  return `${reviewPath(source, gameId)}/think-first`
+}
+
+export function fetchThinkFirst(source: GameSource, gameId: string): Promise<ThinkFirst> {
+  return request(thinkFirstPath(source, gameId))
+}
+
+// Queues the review that picks the moments, unless the game has one. A failed
+// review starts over.
+export function startThinkFirst(source: GameSource, gameId: string): Promise<ThinkFirst> {
+  return request(thinkFirstPath(source, gameId), { method: 'POST' })
+}
+
+// An empty note is removed. `moveNow` is UCI.
+export function saveThinkFirstNote(
+  source: GameSource,
+  gameId: string,
+  ply: number,
+  thinking: string,
+  moveNow: string | null,
+): Promise<ThinkFirst> {
+  return request(`${thinkFirstPath(source, gameId)}/notes/${ply}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ thinking, move_now: moveNow }),
+  })
+}
+
+// Shows Stockfish's verdict from now on, and locks my notes.
+export function revealThinkFirst(source: GameSource, gameId: string): Promise<ThinkFirst> {
+  return request(`${thinkFirstPath(source, gameId)}/reveal`, { method: 'POST' })
 }
 
 // Rated puzzles. The server checks each move and keeps my rating. The types

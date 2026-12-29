@@ -67,6 +67,8 @@ class ListedGame(GameRecord):
     review_error: str | None
     review_white_accuracy: float | None
     review_black_accuracy: float | None
+    # When I asked for Stockfish's verdict after thinking first. Null before.
+    revealed_at: int | None
 
 
 _GAMES_SQL = """
@@ -78,9 +80,11 @@ _GAMES_SQL = """
         review.id AS review_id, review.finished_at AS review_finished_at,
         review.error AS review_error,
         review.white_accuracy AS review_white_accuracy,
-        review.black_accuracy AS review_black_accuracy
+        review.black_accuracy AS review_black_accuracy,
+        think_first.revealed_at
     FROM chesscom_game AS game
     LEFT JOIN game_review AS review ON review.chesscom_uuid = game.uuid
+    LEFT JOIN think_first ON think_first.chesscom_uuid = game.uuid
     -- Null for any account. Only the connected account's games are kept.
     WHERE :username IS NULL OR game.username = :username
     UNION ALL
@@ -90,9 +94,10 @@ _GAMES_SQL = """
         CASE game.engine WHEN 'stockfish' THEN 'Stockfish' ELSE 'Maia' END,
         game.engine_rating, NULL, game.pgn,
         review.id, review.finished_at, review.error, review.white_accuracy,
-        review.black_accuracy
+        review.black_accuracy, think_first.revealed_at
     FROM bot_game AS game
     LEFT JOIN game_review AS review ON review.bot_game_id = game.id
+    LEFT JOIN think_first ON think_first.bot_game_id = game.id
 """
 
 
@@ -155,14 +160,14 @@ def rated_rapid_accuracies(
     return points, len(rows)
 
 
-def _game_columns(key: GameKey) -> tuple[str | None, int | None]:
+def game_columns(key: GameKey) -> tuple[str | None, int | None]:
     if key.source == "chesscom":
         return key.id, None
     return None, int(key.id)
 
 
 def load_review(connection: sqlite3.Connection, key: GameKey) -> ReviewRecord | None:
-    chesscom_uuid, bot_game_id = _game_columns(key)
+    chesscom_uuid, bot_game_id = game_columns(key)
     row = connection.execute(
         "SELECT * FROM game_review WHERE chesscom_uuid = ? OR bot_game_id = ?",
         (chesscom_uuid, bot_game_id),
@@ -183,7 +188,7 @@ def queue_review(
     Safe when two requests for the same game arrive at once: the insert skips
     a game that already has a review, instead of checking first.
     """
-    chesscom_uuid, bot_game_id = _game_columns(key)
+    chesscom_uuid, bot_game_id = game_columns(key)
     columns = {
         "chesscom_uuid": chesscom_uuid,
         "bot_game_id": bot_game_id,
