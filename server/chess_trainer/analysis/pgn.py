@@ -38,7 +38,12 @@ def parse_pgn(text: str) -> PgnGame:
     # python-chess reads any text as a game with no moves, so junk lands here.
     if not game.variations:
         raise PgnError("That PGN has no moves in it.")
+    return game_tree(game)
 
+
+def game_tree(game: chess.pgn.Game) -> PgnGame:
+    """Every move of a game, side variations included, as a flat list."""
+    start = game.board()
     moves: list[PgnMove] = []
     # Breadth first, so a parent is always listed before its children.
     pending: deque[tuple[chess.pgn.GameNode, chess.Board, int | None]] = deque(

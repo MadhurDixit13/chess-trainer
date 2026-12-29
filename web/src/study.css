@@ -451,6 +451,16 @@ main:has(.study, .game-list) {
   border-top: 1px solid var(--border);
 }
 
+.repertoire-tabs {
+  margin-bottom: 18px;
+}
+
+.file-import {
+  display: block;
+  margin-top: 10px;
+  color: var(--muted);
+}
+
 .report-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));

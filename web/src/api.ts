@@ -688,6 +688,81 @@ export function fetchWeaknessReport(window: WeaknessWindow): Promise<WeaknessRep
   return request(`/api/weaknesses?window=${window}`)
 }
 
+// My opening repertoire: three PGNs with side variations. Each change names
+// a line by its moves from the start, as UCI. The types match
+// server/chess_trainer/repertoire/routes.py.
+
+export type RepertoireName = 'white' | 'black-e4' | 'black-other'
+
+// Its moves have the shape of a parsed PGN, so treeFromPgn builds its tree.
+export type Repertoire = PgnGame & {
+  name: RepertoireName
+  // The color I play.
+  color: PlayerColor
+  // The whole repertoire as PGN, for export.
+  pgn: string
+  // Null for a repertoire I never changed.
+  updated_at: number | null
+}
+
+export type RepertoireImport = {
+  repertoire: Repertoire
+  // Games in the PGN that have moves. A Lichess study has one per chapter.
+  chapters: number
+  // Moves that weren't in the repertoire before.
+  added: number
+  // Chapters left out: one with an error in it, or one that starts from
+  // another position.
+  unreadable: number
+  other_start: number
+  // Lines left out because their first move belongs in another repertoire.
+  wrong_first_move: number
+}
+
+function repertoirePost<T>(name: RepertoireName, path: string, body: object): Promise<T> {
+  return request(`/api/repertoires/${name}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+export function fetchRepertoire(name: RepertoireName): Promise<Repertoire> {
+  return request(`/api/repertoires/${name}`)
+}
+
+// Moves that are already there are followed, not added twice.
+export function addRepertoireLine(
+  name: RepertoireName,
+  moves: string[],
+): Promise<Repertoire> {
+  return repertoirePost(name, '/lines', { moves })
+}
+
+// Removes the line's last move and everything after it.
+export function deleteRepertoireLine(
+  name: RepertoireName,
+  moves: string[],
+): Promise<Repertoire> {
+  return repertoirePost(name, '/lines/delete', { moves })
+}
+
+// Makes the line the first choice at each of its moves.
+export function promoteRepertoireLine(
+  name: RepertoireName,
+  moves: string[],
+): Promise<Repertoire> {
+  return repertoirePost(name, '/lines/promote', { moves })
+}
+
+// Merges every game of a PGN into the repertoire. It only adds lines.
+export function importRepertoirePgn(
+  name: RepertoireName,
+  pgn: string,
+): Promise<RepertoireImport> {
+  return repertoirePost(name, '/import', { pgn })
+}
+
 // Rated puzzles. The server checks each move and keeps my rating. The types
 // match server/chess_trainer/puzzles/routes.py.
 

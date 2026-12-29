@@ -351,6 +351,17 @@ MIGRATIONS = [
     -- When the review's mistakes went into the bank. Null before.
     ALTER TABLE game_review ADD COLUMN banked_at INTEGER;
     """,
+    # My opening repertoire, in three parts.
+    """
+    CREATE TABLE repertoire (
+        -- white, black-e4 or black-other. A repertoire with no row is empty.
+        name TEXT PRIMARY KEY,
+        -- One game. Its side variations are the repertoire's lines, and its
+        -- comments and annotations are kept as they came.
+        pgn TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+    ) STRICT;
+    """,
 ]
 
 

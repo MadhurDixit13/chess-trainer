@@ -42,6 +42,8 @@ server/chess_trainer/   FastAPI app
                         think-first notes
   mistakes/             the mistake bank: cards from my reviewed games, and
                         Stockfish's verdict on my answers
+  repertoire/           my opening repertoire: three PGNs with side
+                        variations, and the changes to them
   weaknesses/           the weakness report, and data/game_facts.db, which
                         saves each game's opening and lowest clock
 server/scripts/         scripts run by hand: python -m scripts.<name>
@@ -55,6 +57,7 @@ web/src/
                         parts, the Lichess themes
   review/               review helpers, the win chance graph, think-first
   mistakes/             mistake bank helpers
+  openings/             repertoire helpers for the Openings page
   weaknesses/           weakness report helpers
   pages/                one component per page
   App.tsx               header and page switching
