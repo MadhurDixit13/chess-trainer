@@ -255,6 +255,34 @@ About the mistake bank:
 - At most 10 new cards start in a day, from my newest game first. Cards I've
   seen before always come first.
 
+About the weakness report:
+
+- It covers rated rapid games, the ones my rating goal is about, over the last
+  3 months, 12 months or all time.
+- Openings are grouped by family and by my color, such as "Sicilian Defense as
+  White". Full names are too many to compare: my 2,339 rapid games have 353 of
+  them, and only 30 have 20 games. An opening needs 10 games to be listed, and
+  the list is sorted by the points it cost me against my average score with
+  that color.
+- Time trouble means my clock fell under a tenth of its starting time. Over
+  all my rated rapid games that happened in 11%, and I scored 38% in them
+  against 54% in the rest.
+- Each game's opening and lowest clock are saved once in
+  `data/game_facts.db`. Reading all 2,459 games takes about 3 seconds, too
+  long for every visit, and a finished game never changes. The page reads 500
+  games per request, so it can show progress. The file empties itself when
+  `FACTS_VERSION` changes, and `make openings` removes it, since new opening
+  names would make the saved ones stale.
+- Mistakes by phase and hung pieces need Stockfish, so they come from reviewed
+  games I've revealed, as the mistake bank's cards do. They're worked out on
+  each visit, about 8 ms a game, so they follow any change to a label's
+  cutoff.
+- A hung piece is a mistake whose best reply wins two pawns' worth of
+  material or more at once. A rule that only looks at the board, "attacked,
+  undefended, then taken", was wrong four times in five against Stockfish:
+  most such moves are trades. In my first 29 reviewed games, 8 of 118
+  mistakes hung a piece.
+
 ## Architecture
 
 ```

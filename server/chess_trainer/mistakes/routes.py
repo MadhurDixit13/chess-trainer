@@ -2,15 +2,15 @@
 move, and FSRS decides when the card comes back."""
 
 import sqlite3
-import time
-from typing import Annotated, Literal
+from typing import Literal
 
 import chess
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from chess_trainer import scheduling
 from chess_trainer.analysis.live import LineMove
+from chess_trainer.clock import Now
 from chess_trainer.mistakes import store
 from chess_trainer.mistakes.bank import RIGHT_LABELS, bank_new_games, grade_answer
 from chess_trainer.mistakes.store import CardRecord
@@ -29,14 +29,6 @@ NEW_CARDS_PER_DAY = 10
 # What I can rate a right answer. A wrong one is always "again".
 RightRating = Literal["hard", "good", "easy"]
 RIGHT_RATINGS: tuple[RightRating, ...] = ("hard", "good", "easy")
-
-
-def get_now() -> int:
-    return int(time.time())
-
-
-# The time, as Unix seconds. Tests set it to move through the days.
-Now = Annotated[int, Depends(get_now)]
 
 
 class Summary(BaseModel):
