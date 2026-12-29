@@ -1,4 +1,3 @@
-import heapq
 import sqlite3
 import time
 from typing import Annotated, Any, Literal, Protocol
@@ -13,7 +12,7 @@ from chess_trainer.chesscom.store import connected_username
 from chess_trainer.db import get_connection
 from chess_trainer.openings.lookup import get_openings_connection
 from chess_trainer.play.game import COLORS, Color, Result
-from chess_trainer.review import store
+from chess_trainer.review import store, think_first
 from chess_trainer.review.game import line_from, mainline_boards, stored_score
 from chess_trainer.review.game_rating import (
     MIN_GAMES,
@@ -27,7 +26,13 @@ from chess_trainer.review.judge import (
     weighted_moves,
     white_win_percent,
 )
-from chess_trainer.review.labels import Label, book_move_count, label_moves
+from chess_trainer.review.labels import (
+    Label,
+    LabeledMove,
+    book_move_count,
+    label_moves,
+)
+from chess_trainer.review.moments import key_moments
 from chess_trainer.review.phases import PHASES, Phase, divide
 from chess_trainer.review.store import GameKey, GameKind, GameSource
 from chess_trainer.review.worker import NODES, review_worker
@@ -40,14 +45,6 @@ Connection = Annotated[sqlite3.Connection, Depends(get_connection)]
 Openings = Annotated[sqlite3.Connection | None, Depends(get_openings_connection)]
 
 GAMES_PER_PAGE = 50
-
-KEY_MOMENT_COUNT = 5
-
-# A mistake in a game that's already decided can cost almost nothing, so it
-# isn't a key moment.
-KEY_MOMENT_MIN_DROP = 10
-
-KEY_MOMENT_LABELS: tuple[Label, ...] = ("mistake", "miss", "blunder")
 
 
 class Waker(Protocol):
@@ -79,7 +76,9 @@ class GameInfo(BaseModel):
 
 class ListedGame(GameInfo):
     review_status: Literal["pending", "done", "failed"] | None
+    # Null until I ask for Stockfish's verdict after thinking first.
     my_accuracy: float | None
+    revealed: bool
 
 
 class ReviewedPosition(BaseModel):
@@ -145,12 +144,27 @@ class Review(BaseModel):
     key_moments: list[int]
 
 
+class RevealedNote(BaseModel):
+    """My think-first note at one moment, next to Stockfish's grade."""
+
+    # The position after my move.
+    ply: int
+    thinking: str
+    move_now: LineMove | None
+    # Graded like a game move. Null without a move, or until the review is done.
+    move_now_label: Label | None
+    # How far it drops my win percent, out of 100.
+    move_now_drop: float | None
+
+
 class GameReview(GameInfo):
     # Chess.com's own accuracy for me, for games reviewed there.
     chesscom_accuracy: float | None
     start_fen: str
     moves: list[LineMove]
     review: Review | None
+    # My think-first notes, in game order.
+    notes: list[RevealedNote]
 
 
 def game_info(game: store.GameRecord) -> dict[str, Any]:
@@ -235,14 +249,21 @@ def played_like(
     )
 
 
+def game_moves(boards: list[chess.Board]) -> list[LineMove]:
+    return [
+        LineMove(uci=move.uci(), san=boards[index].san(move))
+        for index, move in enumerate(boards[-1].move_stack)
+    ]
+
+
 def build_review(
     connection: sqlite3.Connection,
-    openings: sqlite3.Connection | None,
     game: store.GameRecord,
     boards: list[chess.Board],
     review: store.ReviewRecord,
+    stored: list[store.PositionRecord],
+    labeled: list[LabeledMove],
 ) -> Review:
-    stored = store.load_positions(connection, review.id)
     scores = {
         position.ply: stored_score(position, boards[position.ply])
         for position in stored
@@ -266,20 +287,10 @@ def build_review(
             mate=move.mate,
             win_percent_drop=move.win_percent_drop,
         )
-        for move in label_moves(boards, stored, book_move_count(openings, boards))
+        for move in labeled
     ]
 
     my_color = COLORS[game.color]
-    my_mistakes = [
-        move
-        for move in moves
-        if move.label in KEY_MOMENT_LABELS
-        and move.win_percent_drop >= KEY_MOMENT_MIN_DROP
-        and boards[move.ply - 1].turn == my_color
-    ]
-    worst = heapq.nlargest(
-        KEY_MOMENT_COUNT, my_mistakes, key=lambda move: move.win_percent_drop
-    )
 
     accuracies = {
         chess.WHITE: review.white_accuracy,
@@ -307,7 +318,7 @@ def build_review(
         played_like=None
         if my_accuracy is None or opponent_accuracy is None
         else played_like(connection, my_accuracy, opponent_accuracy),
-        key_moments=sorted(move.ply for move in worst),
+        key_moments=key_moments(boards, labeled, my_color),
     )
 
 
@@ -318,20 +329,49 @@ def game_review(
     game: store.GameRecord,
 ) -> GameReview:
     boards = read_boards(game)
-    played = boards[-1].move_stack
     review = store.load_review(connection, key)
+    stored = [] if review is None else store.load_positions(connection, review.id)
+    labeled = (
+        label_moves(boards, stored, book_move_count(openings, boards)) if stored else []
+    )
     return GameReview(
         **game_info(game),
         chesscom_accuracy=game.chesscom_accuracy,
         start_fen=boards[0].fen(),
-        moves=[
-            LineMove(uci=move.uci(), san=boards[index].san(move))
-            for index, move in enumerate(played)
-        ],
+        moves=game_moves(boards),
         review=None
         if review is None
-        else build_review(connection, openings, game, boards, review),
+        else build_review(connection, game, boards, review, stored, labeled),
+        notes=revealed_notes(connection, key, boards, stored, labeled),
     )
+
+
+def revealed_notes(
+    connection: sqlite3.Connection,
+    key: GameKey,
+    boards: list[chess.Board],
+    stored: list[store.PositionRecord],
+    labeled: list[LabeledMove],
+) -> list[RevealedNote]:
+    positions = {position.ply: position for position in stored}
+    moves = {move.ply: move for move in labeled}
+    notes: list[RevealedNote] = []
+    for note in think_first.load_notes(connection, key):
+        grade = think_first.grade_move_now(boards, positions, moves, note)
+        move_now = None
+        if note.move_now is not None:
+            move = chess.Move.from_uci(note.move_now)
+            move_now = LineMove(uci=note.move_now, san=boards[note.ply - 1].san(move))
+        notes.append(
+            RevealedNote(
+                ply=note.ply,
+                thinking=note.thinking,
+                move_now=move_now,
+                move_now_label=None if grade is None else grade[0],
+                move_now_drop=None if grade is None else grade[1],
+            )
+        )
+    return notes
 
 
 @router.get("/games")
@@ -355,13 +395,19 @@ def list_games(
             status = "done"
         elif game.review_id is not None:
             status = "pending"
+        revealed = game.revealed_at is not None
         my_accuracy = (
             game.review_white_accuracy
             if game.color == "white"
             else game.review_black_accuracy
         )
         listed.append(
-            ListedGame(**game_info(game), review_status=status, my_accuracy=my_accuracy)
+            ListedGame(
+                **game_info(game),
+                review_status=status,
+                my_accuracy=my_accuracy if revealed else None,
+                revealed=revealed,
+            )
         )
     return listed
 

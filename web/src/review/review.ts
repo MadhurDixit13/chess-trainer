@@ -156,15 +156,17 @@ export function needsReview(label: Label): boolean {
   return ['inaccuracy', 'mistake', 'blunder', 'miss'].includes(label)
 }
 
-export function mistakes(
+// My slips, and any move of mine I wrote a think-first note on.
+export function toRevisit(
   moves: ReviewedMove[],
   startFen: string,
   color: PlayerColor,
+  notedPlies: ReadonlySet<number> = new Set(),
 ): ReviewedMove[] {
   const firstIsMine = (startFen.split(' ')[1] === 'w') === (color === 'white')
   return moves.filter(({ ply, label }) =>
     (ply % 2 === 1) === firstIsMine &&
-    needsReview(label),
+    (needsReview(label) || notedPlies.has(ply)),
   )
 }
 

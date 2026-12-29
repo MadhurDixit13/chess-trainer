@@ -36,7 +36,8 @@ server/chess_trainer/   FastAPI app
   openings/             builds data/openings.db; find_opening names a position
   play/                 games against Maia or Stockfish, kept in data/app.db as PGN
   lichess/              explorer and tablebase clients, cached in data/
-  review/               game review: a Stockfish worker, Chess.com-style labels
+  review/               game review: a Stockfish worker, Chess.com-style labels,
+                        think-first notes
 server/scripts/         scripts run by hand: python -m scripts.<name>
 server/tests/           pytest; fakes.py holds the fake Chess.com
 web/src/
@@ -46,7 +47,7 @@ web/src/
   play/                 clock and game helpers for the Play page
   puzzles/              puzzle helpers, the shared solver and other puzzle
                         parts, the Lichess themes
-  review/               review helpers and the win chance graph
+  review/               review helpers, the win chance graph, think-first
   pages/                one component per page
   App.tsx               header and page switching
 data/                   git-ignored: databases, the Lichess cache, downloads

@@ -540,6 +540,7 @@ def test_listed_games_are_filtered_by_kind_and_show_their_review(
     )
     request_review(api_client, "chesscom", "old")
     worker_with(FakeStockfish(), connection).review_next(connection)
+    api_client.post("/api/review/games/chesscom/old/think-first/reveal")
 
     rapid = api_client.get("/api/review/games").json()
     everything = api_client.get("/api/review/games", params={"kind": "all"}).json()

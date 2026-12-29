@@ -255,6 +255,44 @@ MIGRATIONS = [
     CREATE INDEX puzzle_sprint_attempt_by_puzzle
         ON puzzle_sprint_attempt (puzzle_id);
     """,
+    # Think-first review: my notes at a game's moments, written before
+    # Stockfish's verdict shows.
+    """
+    CREATE TABLE think_first (
+        id INTEGER PRIMARY KEY,
+        -- Exactly one of these two names the game.
+        chesscom_uuid TEXT UNIQUE
+            REFERENCES chesscom_game (uuid) ON DELETE CASCADE,
+        bot_game_id INTEGER UNIQUE REFERENCES bot_game (id) ON DELETE CASCADE,
+        -- Null until I ask for Stockfish's verdict. My notes lock then.
+        revealed_at INTEGER,
+        CHECK ((chesscom_uuid IS NULL) != (bot_game_id IS NULL))
+    ) STRICT;
+
+    CREATE TABLE think_first_note (
+        think_first_id INTEGER NOT NULL
+            REFERENCES think_first (id) ON DELETE CASCADE,
+        -- The position after my move, as in a review's key moments.
+        ply INTEGER NOT NULL,
+        -- What I was thinking when I played the move.
+        thinking TEXT NOT NULL,
+        -- The move I'd play now, as UCI. Null when I didn't pick one.
+        move_now TEXT,
+        -- Stockfish's score after that move, from White's side. Both null
+        -- for the move I played, which the review scores, or one that ends
+        -- the game.
+        move_now_centipawns INTEGER,
+        move_now_mate INTEGER,
+        written_at INTEGER NOT NULL,
+        PRIMARY KEY (think_first_id, ply)
+    ) STRICT;
+
+    -- I've already seen Stockfish's verdict on the games reviewed so far.
+    INSERT INTO think_first (chesscom_uuid, bot_game_id, revealed_at)
+    SELECT chesscom_uuid, bot_game_id, finished_at
+    FROM game_review
+    WHERE finished_at IS NOT NULL;
+    """,
 ]
 
 

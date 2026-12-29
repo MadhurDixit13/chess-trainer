@@ -16,6 +16,7 @@ from chess_trainer.puzzles.routes import router as puzzles_router
 from chess_trainer.puzzles.set_routes import router as puzzle_sets_router
 from chess_trainer.puzzles.sprint_routes import router as puzzle_sprints_router
 from chess_trainer.review.routes import router as review_router
+from chess_trainer.review.think_first_routes import router as think_first_router
 from chess_trainer.review.worker import review_worker
 
 
@@ -57,6 +58,7 @@ api.include_router(puzzles_router)
 api.include_router(puzzle_sets_router)
 api.include_router(puzzle_sprints_router)
 api.include_router(review_router)
+api.include_router(think_first_router)
 
 # include_router copies the routes that exist now, so it must come after them.
 app.include_router(api)

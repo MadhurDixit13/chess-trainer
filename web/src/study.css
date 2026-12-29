@@ -403,6 +403,47 @@ main:has(.study, .game-list) {
   text-align: right;
 }
 
+.moment-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.study .moment-steps button {
+  padding: 4px 10px;
+}
+
+.study .moment-steps button[aria-current] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.think-first-field {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0;
+  font-weight: 600;
+}
+
+.think-first-field textarea {
+  font: inherit;
+  font-weight: 400;
+  line-height: 1.5;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  resize: vertical;
+}
+
+.think-first-field span {
+  font-weight: 400;
+}
+
+.think-first-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .engine-toggle {
   margin: 0;
   font-size: 16px;
