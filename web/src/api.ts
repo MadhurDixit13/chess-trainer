@@ -609,6 +609,85 @@ export function removeMistake(cardId: number): Promise<MistakeSummary> {
   return request(`/api/mistakes/cards/${cardId}`, { method: 'DELETE' })
 }
 
+// The weakness report: where my rated rapid games go wrong. The types match
+// server/chess_trainer/weaknesses/report.py.
+
+// How far back the report looks.
+export type WeaknessWindow = '3m' | '12m' | 'all'
+
+export type Tally = {
+  games: number
+  wins: number
+  draws: number
+  losses: number
+  // Points out of 100, with a win as one and a draw as a half. Null without
+  // games.
+  score: number | null
+}
+
+export type OpeningGroup = Tally & {
+  // The color I played.
+  color: PlayerColor
+  // Such as "Italian Game".
+  family: string
+  // How many points it cost me against my average with that color. Negative
+  // for an opening I do better in.
+  points_lost: number
+  // Its lines with enough games, most played first, under their full names.
+  variations: (Tally & { name: string })[]
+}
+
+// My moves, and how many of them were mistakes, misses or blunders.
+export type MoveCount = { moves: number; mistakes: number }
+
+export type WeaknessReport = {
+  window: WeaknessWindow
+  // Where the window starts. Null for all time.
+  since: number | null
+  // My rated rapid games in the window.
+  games: number
+  // Games of mine the server hasn't read yet, which the report leaves out.
+  missing_games: number
+  openings: {
+    // My results with each color, over every game in the window.
+    white: Tally
+    black: Tally
+    // The costliest first.
+    groups: OpeningGroup[]
+    // Games in openings too rare to list.
+    other_games: number
+  }
+  time_trouble: {
+    // Games where my clock fell under a tenth of its starting time.
+    low: Tally
+    // Games where it never did.
+    rest: Tally
+    lost_on_time: number
+  }
+  // What Stockfish found in the reviewed games whose verdict I've seen.
+  reviewed: {
+    games: number
+    // Each phase I made a move in, in game order.
+    phases: (MoveCount & { phase: Phase })[]
+    // My moves with under a tenth of the clock left, and with more.
+    low_clock: MoveCount
+    enough_clock: MoveCount
+    // All my mistakes, and those where the reply wins material at once.
+    mistakes: number
+    hung: number
+  }
+}
+
+// Reads the next batch of games the report hasn't seen, and says how many
+// are done. Call it until `done` reaches `total`.
+export function readGameFacts(): Promise<SyncProgress> {
+  return request('/api/weaknesses/facts', { method: 'POST' })
+}
+
+export function fetchWeaknessReport(window: WeaknessWindow): Promise<WeaknessReport> {
+  return request(`/api/weaknesses?window=${window}`)
+}
+
 // Rated puzzles. The server checks each move and keeps my rating. The types
 // match server/chess_trainer/puzzles/routes.py.
 

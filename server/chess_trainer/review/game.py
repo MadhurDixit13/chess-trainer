@@ -1,5 +1,6 @@
 import chess
 import chess.engine
+import chess.pgn
 
 from chess_trainer.play.game import read_pgn
 from chess_trainer.review.judge import game_accuracy, terminal_score, white_win_percent
@@ -9,7 +10,11 @@ from chess_trainer.review.store import PositionRecord
 def mainline_boards(pgn: str) -> list[chess.Board]:
     """Every position of the main line, from the start. Each keeps its moves,
     so Stockfish sees the history and can spot repetitions."""
-    game = read_pgn(pgn)
+    return game_boards(read_pgn(pgn))
+
+
+def game_boards(game: chess.pgn.Game) -> list[chess.Board]:
+    """The same, for a game that's already read."""
     board = game.board()
     boards = [board.copy()]
     for move in game.mainline_moves():

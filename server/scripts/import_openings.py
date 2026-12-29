@@ -18,6 +18,7 @@ from chess_trainer.openings.build import (
     build_openings_database,
     parse_row,
 )
+from chess_trainer.weaknesses.facts import FACTS_PATH
 from scripts.download import download
 
 SOURCE_URL = "https://raw.githubusercontent.com/lichess-org/chess-openings/master"
@@ -60,6 +61,10 @@ def main() -> None:
     kept = build_openings_database(OPENINGS_DATABASE_PATH, parsed_openings())
     print(f"Kept {kept:,} of {rows_read:,} openings.")
     print(f"Wrote {OPENINGS_DATABASE_PATH}")
+    if FACTS_PATH.exists():
+        # It holds each game's opening under the old names.
+        FACTS_PATH.unlink()
+        print(f"Removed {FACTS_PATH}. The weakness report reads the games again.")
 
 
 if __name__ == "__main__":

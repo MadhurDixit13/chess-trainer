@@ -8,10 +8,11 @@ from chess.engine import Cp, Score
 from fastapi.testclient import TestClient
 
 from chess_trainer import engines, scheduling
+from chess_trainer.clock import get_now
 from chess_trainer.main import app
 from chess_trainer.mistakes import store
 from chess_trainer.mistakes.bank import game_mistakes
-from chess_trainer.mistakes.routes import NEW_CARDS_PER_DAY, get_now
+from chess_trainer.mistakes.routes import NEW_CARDS_PER_DAY
 from chess_trainer.mistakes.store import NewCard
 from chess_trainer.puzzles.calculation import Evaluation
 from chess_trainer.review import store as review_store

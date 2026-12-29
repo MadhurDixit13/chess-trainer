@@ -29,6 +29,7 @@ server/chess_trainer/   FastAPI app
   engines.py            starts Stockfish and Maia
   settings.py           reads LICHESS_TOKEN from the environment or .env
   scheduling.py         FSRS through py-fsrs: when a card comes back
+  clock.py              the time as a dependency, so tests can set it
   analysis/             live Stockfish over a WebSocket; PGN into a move tree
   chesscom/             Chess.com client, game import, storage, routes
   puzzles/              builds data/puzzles.db; rated puzzles with Glicko-2;
@@ -41,6 +42,8 @@ server/chess_trainer/   FastAPI app
                         think-first notes
   mistakes/             the mistake bank: cards from my reviewed games, and
                         Stockfish's verdict on my answers
+  weaknesses/           the weakness report, and data/game_facts.db, which
+                        saves each game's opening and lowest clock
 server/scripts/         scripts run by hand: python -m scripts.<name>
 server/tests/           pytest; fakes.py holds the fake Chess.com
 web/src/
@@ -52,6 +55,7 @@ web/src/
                         parts, the Lichess themes
   review/               review helpers, the win chance graph, think-first
   mistakes/             mistake bank helpers
+  weaknesses/           weakness report helpers
   pages/                one component per page
   App.tsx               header and page switching
 data/                   git-ignored: databases, the Lichess cache, downloads
@@ -89,6 +93,9 @@ data/                   git-ignored: databases, the Lichess cache, downloads
 - **Caches** of API answers live in their own file under `data/`, such as
   `lichess_cache.db`. Deleting one is always safe, so there are no
   migrations: change the schema and delete the file.
+  - `game_facts.db` saves facts worked out from my games. Bump
+    `FACTS_VERSION` when a column or a fact's rule changes, and the file
+    empties itself.
 - **Secrets** such as `LICHESS_TOKEN` come from the environment or the
   git-ignored `.env`, through `settings.py`. Never log or print them.
 - **External APIs:** one request at a time. The User-Agent stays generic,
@@ -124,9 +131,9 @@ data/                   git-ignored: databases, the Lichess cache, downloads
 - **No network.** Tests reach Chess.com through the fake in `tests/fakes.py`,
   built on httpx2's `MockTransport`. Its data has the shape of real responses
   but made-up players.
-- **No real data.** The `api_client` fixture swaps in a temporary database.
-  Never write `with TestClient(app)`: that runs startup, which migrates the
-  real `data/app.db`.
+- **No real data.** The `api_client` fixture swaps in a temporary database
+  and a temporary `game_facts.db`. Never write `with TestClient(app)`: that
+  runs startup, which migrates the real `data/app.db`.
 - Name a test after the behavior it checks, such as
   `test_unknown_player_is_not_saved`.
 

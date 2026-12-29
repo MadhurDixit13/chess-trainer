@@ -57,8 +57,8 @@ This file is the issue tracker. The plan behind it is in [PLAN.md](PLAN.md).
 |---|---|---|
 | CT-018 | Game review with Stockfish | done |
 | CT-019 | Think-first review mode | done |
-| CT-020 | Mistake bank on spaced repetition | doing |
-| CT-021 | Weakness report | todo |
+| CT-020 | Mistake bank on spaced repetition | done |
+| CT-021 | Weakness report | doing |
 | CT-039 | Review: label badges on the board, accuracy by phase, played-like rating | done |
 | CT-040 | Explain move grades and walk through Stockfish's lines | done |
 
@@ -319,6 +319,14 @@ Show four things from my imported games:
 
 This report is what the Today page uses to decide what to train, so training
 time goes to my actual leaks.
+
+It covers my rated rapid games over the last 3 months, 12 months or all time,
+at `#/review/weaknesses`. Openings and time trouble use every game. Each
+game's opening and lowest clock are saved once in `data/game_facts.db`, since
+reading thousands of PGNs on every visit takes seconds. Mistakes by phase and
+hung pieces need Stockfish, so they use only the reviewed games I've revealed.
+A hung piece is a mistake whose best reply wins two pawns' worth or more at
+once.
 
 ### CT-022: Repertoire storage as PGN
 

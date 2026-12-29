@@ -289,14 +289,23 @@ def is_sacrifice(
 ) -> bool:
     """Whether the move gives up a piece that the best reply takes.
 
-    `reply_line` is Stockfish's best line after the move. The mover's next
-    move must not win the material straight back, so a trade isn't a
-    sacrifice. A piece that was hanging before the move doesn't count either,
-    since the move didn't offer it.
+    `reply_line` is Stockfish's best line after the move. A piece that was
+    hanging before the move doesn't count, since the move didn't offer it.
     """
-    mover = before_board.turn
     if reply_line and _was_hanging(before_board, reply_line[0].to_square):
         return False
+    return gives_up_material(before_board, after_board, reply_line)
+
+
+def gives_up_material(
+    before_board: chess.Board, after_board: chess.Board, reply_line: list[chess.Move]
+) -> bool:
+    """Whether the best reply to a move wins two pawns' worth or more.
+
+    `reply_line` is Stockfish's best line after the move. The mover's next
+    move must not win the material straight back, so a trade doesn't count.
+    """
+    mover = before_board.turn
     ceiling = material_balance(before_board, mover) - SACRIFICE_MATERIAL
     replay = after_board.copy(stack=False)
     balances: list[int] = []

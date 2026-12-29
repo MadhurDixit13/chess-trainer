@@ -33,6 +33,7 @@ import { isGameOver, moveLabel, positionStatus } from '../board/rules.ts'
 import { formatDate, messageOf } from '../format.ts'
 import { hashParam, hashPath, useLocationHash } from '../location.ts'
 import { MISTAKES_PATH, waitingText } from '../mistakes/mistakes.ts'
+import { WEAKNESSES_PATH } from '../weaknesses/weaknesses.ts'
 import {
   isPending,
   KIND_LABELS,
@@ -53,6 +54,7 @@ import {
 import { playHash } from '../play/game.ts'
 import { AnalysisPage } from './AnalysisPage.tsx'
 import { MistakesPage } from './MistakesPage.tsx'
+import { WeaknessPage } from './WeaknessPage.tsx'
 import { WinGraph } from '../review/WinGraph.tsx'
 
 // The server sends this many games at a time.
@@ -62,7 +64,8 @@ const PAGE_SIZE = 50
 const POLL_MILLISECONDS = 500
 
 // #/review lists games. #/review?source=chesscom&game=<id> reviews one.
-// #/review/mistakes is the mistake bank.
+// #/review/mistakes is the mistake bank, and #/review/weaknesses the
+// weakness report.
 export function ReviewPage() {
   const hash = useLocationHash()
   const legacy = hashPath(hash) === '#/analysis'
@@ -82,6 +85,7 @@ export function ReviewPage() {
   }
   if (legacy || hashPath(hash) === '#/review/board') return <AnalysisPage />
   if (hashPath(hash) === MISTAKES_PATH) return <MistakesPage />
+  if (hashPath(hash) === WEAKNESSES_PATH) return <WeaknessPage />
   return <GameList />
 }
 
@@ -145,6 +149,7 @@ export function GameList({ recent = false }: { recent?: boolean }) {
         ) : (
           <div className="study-actions">
             <MistakeBankLink />
+            <a className="button-link" href={WEAKNESSES_PATH}>Weakness report</a>
             <a className="button-link" href="#/review/board">New analysis board</a>
             <select
               aria-label="Filter games"

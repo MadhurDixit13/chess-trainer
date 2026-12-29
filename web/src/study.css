@@ -451,6 +451,48 @@ main:has(.study, .game-list) {
   border-top: 1px solid var(--border);
 }
 
+.report-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+  align-items: start;
+}
+
+.report-table {
+  width: 100%;
+  margin: 12px 0;
+  border-collapse: collapse;
+}
+
+.report-table th,
+.report-table td {
+  padding: 8px 0 8px 16px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  vertical-align: top;
+}
+
+.report-table thead th {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.report-table th[scope='row'] {
+  padding-left: 0;
+  text-align: left;
+  font-weight: 600;
+}
+
+.report-table small {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.report-table .side-piece {
+  font-size: 18px;
+}
+
 .engine-toggle {
   margin: 0;
   font-size: 16px;
