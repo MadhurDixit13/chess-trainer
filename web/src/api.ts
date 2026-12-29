@@ -509,6 +509,106 @@ export function revealThinkFirst(source: GameSource, gameId: string): Promise<Th
   return request(`${thinkFirstPath(source, gameId)}/reveal`, { method: 'POST' })
 }
 
+// The mistake bank: my mistakes from reviewed games, as cards that come back
+// on a spaced-repetition schedule. The types match
+// server/chess_trainer/mistakes/routes.py.
+
+export type MistakeSummary = {
+  // Cards I've answered before that are due today.
+  due: number
+  // New cards I can still start today.
+  new: number
+  // New cards that wait for another day.
+  new_later: number
+  // Every card in the bank.
+  total: number
+  // When the next card I've answered comes due after today. Null without one.
+  next_due: number | null
+}
+
+// Holds neither the move I played nor Stockfish's, so nothing gives the
+// answer away.
+export type MistakeCard = {
+  id: number
+  game: GameInfo
+  // The position after my move in that game, for a link to its review.
+  ply: number
+  // The position before my move.
+  fen: string
+  // The side I play.
+  color: PlayerColor
+  // The opponent's move that led there, as UCI. Null when the game started
+  // there.
+  opponent_move: string | null
+  // True until my first rated answer.
+  new: boolean
+}
+
+export type GradedMove = {
+  move: { uci: string; san: string }
+  label: Label
+  // How far it drops my win percent, out of 100.
+  win_percent_drop: number
+}
+
+// What I can rate a right answer. A wrong one always counts as "again".
+export type MistakeRating = 'hard' | 'good' | 'easy'
+
+export type MistakeVerdict = {
+  right: boolean
+  // Graded like a game move. Null when I asked to see the answer.
+  answer: GradedMove | null
+  // The move I played in the game.
+  played: GradedMove
+  // Stockfish's line from the position.
+  best_line: { uci: string; san: string }[]
+  // When the card comes back. Null for a right answer, which waits for my
+  // rating.
+  due: number | null
+  // When each rating would bring the card back. Empty for a wrong answer.
+  choices: { rating: MistakeRating; due: number }[]
+  summary: MistakeSummary
+}
+
+// Also banks any game I've revealed since the last visit.
+export function fetchMistakeSummary(): Promise<MistakeSummary> {
+  return request('/api/mistakes')
+}
+
+// Null once I'm done for the day.
+export function fetchNextMistake(): Promise<MistakeCard | null> {
+  return request('/api/mistakes/next')
+}
+
+// `move` is UCI. Null asks to see the answer, which counts as a wrong one.
+export function answerMistake(
+  cardId: number,
+  move: string | null,
+): Promise<MistakeVerdict> {
+  return request(`/api/mistakes/cards/${cardId}/answer`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ move }),
+  })
+}
+
+// Rates the right answer I just gave, which sets when the card comes back.
+export function rateMistake(
+  cardId: number,
+  rating: MistakeRating,
+): Promise<{ due: number; summary: MistakeSummary }> {
+  return request(`/api/mistakes/cards/${cardId}/rating`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ rating }),
+  })
+}
+
+// Takes a card out of the bank for good.
+export function removeMistake(cardId: number): Promise<MistakeSummary> {
+  return request(`/api/mistakes/cards/${cardId}`, { method: 'DELETE' })
+}
+
 // Rated puzzles. The server checks each move and keeps my rating. The types
 // match server/chess_trainer/puzzles/routes.py.
 

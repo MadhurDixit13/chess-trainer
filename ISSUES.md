@@ -56,8 +56,8 @@ This file is the issue tracker. The plan behind it is in [PLAN.md](PLAN.md).
 | ID | Title | Status |
 |---|---|---|
 | CT-018 | Game review with Stockfish | done |
-| CT-019 | Think-first review mode | doing |
-| CT-020 | Mistake bank on spaced repetition | todo |
+| CT-019 | Think-first review mode | done |
+| CT-020 | Mistake bank on spaced repetition | doing |
 | CT-021 | Weakness report | todo |
 | CT-039 | Review: label badges on the board, accuracy by phase, played-like rating | done |
 | CT-040 | Explain move grades and walk through Stockfish's lines | done |
@@ -294,10 +294,18 @@ revealed.
 
 ### CT-020: Mistake bank on spaced repetition
 
-Each mistake or blunder from my games becomes a "find the better move" card.
-FSRS (py-fsrs) schedules each card to come back just before I'd forget it. My
-own errors are the most relevant puzzles there are, because I've already shown
-I get them wrong.
+Each mistake, miss or blunder from my games becomes a "find the better move"
+card. FSRS (py-fsrs) schedules each card to come back just before I'd forget
+it. My own errors are the most relevant puzzles there are, because I've
+already shown I get them wrong.
+
+A game's cards are made once its review is done and I've revealed it, so a
+card can't give a think-first moment away. I play the move I'd choose now, and
+Stockfish grades it like a game move: best, excellent or good is right. A
+wrong answer, or a look at the answer, counts as "again". After a right one I
+rate it hard, good or easy, which sets when the card comes back. Cards come
+back in whole days, at most ten new ones start in a day, and I can remove a
+card that isn't worth drilling. The bank lives at `#/review/mistakes`.
 
 ### CT-021: Weakness report
 

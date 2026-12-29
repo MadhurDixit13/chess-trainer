@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from chess_trainer import db
 from chess_trainer.analysis.routes import router as analysis_router
 from chess_trainer.chesscom.routes import router as chesscom_router
+from chess_trainer.mistakes.routes import router as mistakes_router
 from chess_trainer.play.players import maia_player, stockfish_player
 from chess_trainer.play.routes import router as play_router
 from chess_trainer.puzzles.calculation import line_evaluator
@@ -53,6 +54,7 @@ def health() -> Health:
 
 api.include_router(analysis_router)
 api.include_router(chesscom_router)
+api.include_router(mistakes_router)
 api.include_router(play_router)
 api.include_router(puzzles_router)
 api.include_router(puzzle_sets_router)

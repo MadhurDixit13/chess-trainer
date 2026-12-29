@@ -444,6 +444,13 @@ main:has(.study, .game-list) {
   overflow-wrap: anywhere;
 }
 
+.card-links {
+  justify-content: space-between;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
 .engine-toggle {
   margin: 0;
   font-size: 16px;

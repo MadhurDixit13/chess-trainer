@@ -39,6 +39,7 @@ Enter your Chess.com username under Settings, then import your games.
 - Opening statistics and endgame tablebase: [Lichess API](https://lichess.org/api)
 - Engine: [Stockfish](https://stockfishchess.org/) (GPL-3)
 - Human-like bots: [Maia-3](https://github.com/CSSLab/maia3) (AGPL-3)
+- Spaced repetition: [py-fsrs](https://github.com/open-spaced-repetition/py-fsrs) (MIT)
 - Board: [Chessground](https://github.com/lichess-org/chessground) (GPL-3),
   with Colin M.L. Burnett's pieces
 - Move rules in the browser: [chess.js](https://github.com/jhlywa/chess.js) (BSD-2)

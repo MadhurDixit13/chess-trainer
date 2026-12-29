@@ -7,6 +7,7 @@ dependencies = [
     # uv picks an old python-chess that overwrites the chess module.
     "chess>=1.11.2,<2",
     "fastapi>=0.165.2",
+    "fsrs>=6.3.4",
     "httpx2>=2.18.0",
     "maia3",
     "uvicorn[standard]>=0.55.0",

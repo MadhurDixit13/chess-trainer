@@ -13,12 +13,14 @@ import {
 } from '../analysis/tree.ts'
 import {
   fetchGameReview,
+  fetchMistakeSummary,
   fetchReviewGames,
   fetchThinkFirst,
   type GameKind,
   type GameReview,
   type GameSource,
   type ListedGame,
+  type MistakeSummary,
   type PhaseAccuracy,
   type PlayedLike,
   type Review,
@@ -30,6 +32,7 @@ import { ThinkFirstNote, ThinkFirstView } from '../review/ThinkFirst.tsx'
 import { isGameOver, moveLabel, positionStatus } from '../board/rules.ts'
 import { formatDate, messageOf } from '../format.ts'
 import { hashParam, hashPath, useLocationHash } from '../location.ts'
+import { MISTAKES_PATH, waitingText } from '../mistakes/mistakes.ts'
 import {
   isPending,
   KIND_LABELS,
@@ -49,6 +52,7 @@ import {
 } from '../review/review.ts'
 import { playHash } from '../play/game.ts'
 import { AnalysisPage } from './AnalysisPage.tsx'
+import { MistakesPage } from './MistakesPage.tsx'
 import { WinGraph } from '../review/WinGraph.tsx'
 
 // The server sends this many games at a time.
@@ -58,6 +62,7 @@ const PAGE_SIZE = 50
 const POLL_MILLISECONDS = 500
 
 // #/review lists games. #/review?source=chesscom&game=<id> reviews one.
+// #/review/mistakes is the mistake bank.
 export function ReviewPage() {
   const hash = useLocationHash()
   const legacy = hashPath(hash) === '#/analysis'
@@ -76,6 +81,7 @@ export function ReviewPage() {
     )
   }
   if (legacy || hashPath(hash) === '#/review/board') return <AnalysisPage />
+  if (hashPath(hash) === MISTAKES_PATH) return <MistakesPage />
   return <GameList />
 }
 
@@ -138,6 +144,7 @@ export function GameList({ recent = false }: { recent?: boolean }) {
           <a href="#/review">All games →</a>
         ) : (
           <div className="study-actions">
+            <MistakeBankLink />
             <a className="button-link" href="#/review/board">New analysis board</a>
             <select
               aria-label="Filter games"
@@ -196,6 +203,32 @@ export function GameList({ recent = false }: { recent?: boolean }) {
         </button>
       )}
     </section>
+  )
+}
+
+// The way into the mistake bank, with how many cards wait today.
+function MistakeBankLink() {
+  const [summary, setSummary] = useState<MistakeSummary | null>(null)
+
+  useEffect(() => {
+    let ignore = false
+    fetchMistakeSummary().then(
+      (loaded) => {
+        if (!ignore) setSummary(loaded)
+      },
+      // The link still works without the counts.
+      () => undefined,
+    )
+    return () => {
+      ignore = true
+    }
+  }, [])
+
+  const waiting = summary ? waitingText(summary) : ''
+  return (
+    <a className="button-link" href={MISTAKES_PATH}>
+      Mistake bank{waiting && ` · ${waiting}`}
+    </a>
   )
 }
 

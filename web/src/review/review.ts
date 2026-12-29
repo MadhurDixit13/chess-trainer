@@ -240,6 +240,14 @@ export function gradeReason(move: ReviewedMove): string {
   }
 }
 
+// A label with what the move cost, such as "Blunder · −50.3 pts". A move
+// that's fine shows its label alone.
+export function labelText(label: Label, drop: number | null): string {
+  // A mate allowed or missed can cost nothing on the win chance scale.
+  if (!needsReview(label) || drop === null || drop <= 0) return LABEL_NAMES[label]
+  return `${LABEL_NAMES[label]} · −${drop.toFixed(1)} pts`
+}
+
 // The white area of the win graph, as SVG polygon points in a box one unit
 // wide per ply and 100 tall. White's share rises from the bottom.
 export function winGraphPoints(positions: ReviewedPosition[]): string {
