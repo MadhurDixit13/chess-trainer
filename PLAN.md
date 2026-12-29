@@ -283,6 +283,27 @@ About the weakness report:
   most such moves are trades. In my first 29 reviewed games, 8 of 118
   mistakes hung a piece.
 
+About the repertoire:
+
+- It has three parts: White, Black against 1. e4, and Black against every
+  other first move. Each is one PGN game whose side variations are the lines,
+  kept as a row in `data/app.db`. A file under `content/` in git, the first
+  plan, would have tied my repertoire to the branch that was checked out and
+  mixed its changes in with code. Export downloads the PGN.
+- python-chess holds the game and writes it back, so the comments, annotation
+  marks and arrows of an imported study survive every change. The page
+  doesn't show them yet.
+- A change names a line by its moves from the start: add this line, delete
+  from this move, make this line the main one. The server changes the saved
+  game and sends the repertoire back. The page never sends the whole tree,
+  since its tree holds no comments and one save would wipe them.
+- Import merges every game of a PGN, and a Lichess study has one game per
+  chapter. It only adds: a move or comment that's already there stays. A
+  chapter that starts from another position is left out, and so is a line
+  whose first move belongs in another part.
+- I may keep two answers for my side in one position. The page lists those
+  positions, since a drill will need one answer.
+
 ## Architecture
 
 ```
@@ -300,7 +321,7 @@ Server: server/  (Python, FastAPI)                         localhost:8100
           · lichess_cache.db (safe to delete)
 Scripts: server/scripts/  (run by hand: make engines, make puzzles, ...)
   puzzle CSV → puzzles.db · openings TSV → openings.db · structure miner
-Content: content/  (lessons as YAML, repertoires as PGN, in git)
+Content: content/  (lessons as YAML, in git)
 ```
 
 Why these choices:
@@ -341,7 +362,7 @@ Repo layout:
 web/              React app
 server/           FastAPI app
 server/scripts/   engine check, data download and import scripts
-content/          lessons/*.yaml, repertoires/*.pgn
+content/          lessons/*.yaml
 data/             downloads, databases and the Lichess cache (git-ignored)
 ```
 

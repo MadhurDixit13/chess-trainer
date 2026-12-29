@@ -58,7 +58,7 @@ This file is the issue tracker. The plan behind it is in [PLAN.md](PLAN.md).
 | CT-018 | Game review with Stockfish | done |
 | CT-019 | Think-first review mode | done |
 | CT-020 | Mistake bank on spaced repetition | done |
-| CT-021 | Weakness report | doing |
+| CT-021 | Weakness report | done |
 | CT-039 | Review: label badges on the board, accuracy by phase, played-like rating | done |
 | CT-040 | Explain move grades and walk through Stockfish's lines | done |
 
@@ -66,7 +66,7 @@ This file is the issue tracker. The plan behind it is in [PLAN.md](PLAN.md).
 
 | ID | Title | Status |
 |---|---|---|
-| CT-022 | Repertoire storage as PGN | todo |
+| CT-022 | Repertoire storage as PGN | doing |
 | CT-023 | Repertoire builder with 1400–2000 stats | todo |
 | CT-024 | Opening drills on spaced repetition | todo |
 | CT-025 | Repertoire leak check on my games | todo |
@@ -330,10 +330,17 @@ once.
 
 ### CT-022: Repertoire storage as PGN
 
-Store my repertoire as three PGN files with side variations: White, Black
-against 1.e4, and Black against 1.d4 and everything else. Show it as a tree,
-with import and export. PGN keeps the repertoire portable, so I can open it in
+Store my repertoire as three PGNs with side variations: White, Black against
+1.e4, and Black against 1.d4 and everything else. Show it as a tree, with
+import and export. PGN keeps the repertoire portable, so I can open it in
 Lichess studies or any chess program.
+
+Each PGN is a row in `data/app.db`, not a file: my repertoire is my own data,
+and a file in git would tie it to whatever branch was checked out. Export
+gives the file. Import merges every chapter of a study and only adds lines.
+On the Openings page (`#/openings`), playing a move adds it, and a line can
+be deleted or made the main one. Comments and annotations are kept through
+all of it, though the page doesn't show them yet.
 
 ### CT-023: Repertoire builder with 1400–2000 stats
 

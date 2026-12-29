@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useState } from 'react'
 import { fetchHealth } from './api.ts'
 import { hashPath, useLocationHash } from './location.ts'
 import { HomePage } from './pages/HomePage.tsx'
+import { OpeningsPage } from './pages/OpeningsPage.tsx'
 import { PlayPage } from './pages/PlayPage.tsx'
 import { PuzzlesPage } from './pages/PuzzlesPage.tsx'
 import { ReviewPage } from './pages/ReviewPage.tsx'
@@ -12,6 +13,7 @@ const PAGES = [
   { hash: '#/review', label: 'Review & analysis', Page: ReviewPage },
   { hash: '#/puzzles', label: 'Puzzles', Page: PuzzlesPage },
   { hash: '#/play', label: 'Play', Page: PlayPage },
+  { hash: '#/openings', label: 'Openings', Page: OpeningsPage },
   { hash: '#/settings', label: 'Settings', Page: SettingsPage },
 ]
 
