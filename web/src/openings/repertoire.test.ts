@@ -4,6 +4,7 @@ import { deleteMove, type MoveTree, treeFromPgn } from '../analysis/tree.ts'
 import type { PgnMove, RepertoireImport } from '../api.ts'
 import {
   exportFileName,
+  firstMoveFits,
   importSummary,
   moveCount,
   movesAfter,
@@ -61,6 +62,16 @@ describe('repertoire paths', () => {
 
   it('name the exported file after the repertoire', () => {
     expect(exportFileName('white')).toBe('repertoire-white.pgn')
+  })
+})
+
+describe('firstMoveFits', () => {
+  it('splits first moves between the two Black repertoires', () => {
+    expect(firstMoveFits('white', 'e2e4')).toBe(true)
+    expect(firstMoveFits('black-e4', 'e2e4')).toBe(true)
+    expect(firstMoveFits('black-e4', 'd2d4')).toBe(false)
+    expect(firstMoveFits('black-other', 'e2e4')).toBe(false)
+    expect(firstMoveFits('black-other', 'd2d4')).toBe(true)
   })
 })
 

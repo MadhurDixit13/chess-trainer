@@ -763,6 +763,33 @@ export function importRepertoirePgn(
   return repertoirePost(name, '/import', { pgn })
 }
 
+// What players around my level play in a position. The types match
+// server/chess_trainer/repertoire/explorer_routes.py.
+
+// Games by result: White's wins, draws and Black's wins.
+export type GameResults = { white: number; draws: number; black: number }
+
+export type PlayedMove = GameResults & { uci: string; san: string }
+
+export type PlayedMoves = GameResults & {
+  // Most played first. Lichess leaves out the rarest.
+  moves: PlayedMove[]
+  // When Lichess sent these numbers.
+  fetched_at: number
+}
+
+export function fetchPlayedMoves(fen: string): Promise<PlayedMoves> {
+  return request(`/api/explorer/moves?${new URLSearchParams({ fen })}`)
+}
+
+// Stockfish's score for each of those moves, keyed by UCI. The first time
+// takes a second or two.
+export function fetchMoveScores(
+  fen: string,
+): Promise<{ scores: Record<string, Score> }> {
+  return request(`/api/explorer/scores?${new URLSearchParams({ fen })}`)
+}
+
 // Rated puzzles. The server checks each move and keeps my rating. The types
 // match server/chess_trainer/puzzles/routes.py.
 

@@ -38,6 +38,8 @@ server/chess_trainer/   FastAPI app
   openings/             builds data/openings.db; find_opening names a position
   play/                 games against Maia or Stockfish, kept in data/app.db as PGN
   lichess/              explorer and tablebase clients, cached in data/
+  repertoire/           my openings as PGN; what players at my level play, and
+                        Stockfish's scores for it in data/move_scores.db
   review/               game review: a Stockfish worker, Chess.com-style labels,
                         think-first notes
   mistakes/             the mistake bank: cards from my reviewed games, and
@@ -59,6 +61,7 @@ web/src/
   mistakes/             mistake bank helpers
   openings/             repertoire helpers for the Openings page
   weaknesses/           weakness report helpers
+  openings/             repertoire helpers, the table of moves people play
   pages/                one component per page
   App.tsx               header and page switching
 data/                   git-ignored: databases, the Lichess cache, downloads
@@ -99,6 +102,8 @@ data/                   git-ignored: databases, the Lichess cache, downloads
   - `game_facts.db` saves facts worked out from my games. Bump
     `FACTS_VERSION` when a column or a fact's rule changes, and the file
     empties itself.
+  - `move_scores.db` saves Stockfish's scores for opening moves. Delete it
+    after a Stockfish upgrade to score them again.
 - **Secrets** such as `LICHESS_TOKEN` come from the environment or the
   git-ignored `.env`, through `settings.py`. Never log or print them.
 - **External APIs:** one request at a time. The User-Agent stays generic,

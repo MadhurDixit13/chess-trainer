@@ -21,6 +21,13 @@ export function repertoireFromPath(path: string): RepertoireName {
   return found?.name ?? 'white'
 }
 
+// Whether a first move belongs in a repertoire. The server has the same rule.
+export function firstMoveFits(name: RepertoireName, uci: string): boolean {
+  if (name === 'black-e4') return uci === 'e2e4'
+  if (name === 'black-other') return uci !== 'e2e4'
+  return true
+}
+
 export function exportFileName(name: RepertoireName): string {
   return `repertoire-${name}.pgn`
 }

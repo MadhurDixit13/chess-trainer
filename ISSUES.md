@@ -66,8 +66,8 @@ This file is the issue tracker. The plan behind it is in [PLAN.md](PLAN.md).
 
 | ID | Title | Status |
 |---|---|---|
-| CT-022 | Repertoire storage as PGN | doing |
-| CT-023 | Repertoire builder with 1400–2000 stats | todo |
+| CT-022 | Repertoire storage as PGN | done |
+| CT-023 | Repertoire builder with 1400–2000 stats | doing |
 | CT-024 | Opening drills on spaced repetition | todo |
 | CT-025 | Repertoire leak check on my games | todo |
 
@@ -349,6 +349,12 @@ rapid and blitz: frequency and results, from the cached explorer, plus
 Stockfish's evaluation. One click adds a move to my repertoire. Preparing for
 the moves real opponents at my level play beats memorizing grandmaster
 theory they'll never reach.
+
+The table is on the Openings page, with results from my side. Adding a move
+keeps the board where it is, so I can add several replies in a row. Stockfish
+scores every move in the table, not just its favorites, since a dubious move
+that many people play is one I need an answer to. Those scores are quick and
+rough, so the live Stockfish panel can be switched on for a closer look.
 
 ### CT-024: Opening drills on spaced repetition
 

@@ -1,5 +1,7 @@
 import type { Move } from 'chess.js'
 import { type ChangeEvent, type FormEvent, useEffect, useState } from 'react'
+import { AnalysisPanel } from '../analysis/AnalysisPanel.tsx'
+import type { Preview } from '../analysis/line.ts'
 import { MoveList } from '../analysis/MoveList.tsx'
 import { MoveControls, StudyBoard } from '../analysis/StudyBoard.tsx'
 import { isMainLine, type MoveTree, treeFromPgn, uciMoves } from '../analysis/tree.ts'
@@ -13,11 +15,13 @@ import {
   type Repertoire,
   type RepertoireName,
 } from '../api.ts'
-import { moveLabel } from '../board/rules.ts'
+import { isGameOver, moveLabel } from '../board/rules.ts'
 import { messageOf } from '../format.ts'
 import { hashPath, useLocationHash } from '../location.ts'
+import { MovesPlayed } from '../openings/MovesPlayed.tsx'
 import {
   exportFileName,
+  firstMoveFits,
   importSummary,
   moveCount,
   movesAfter,
@@ -108,19 +112,25 @@ function RepertoireView({ name, initial }: ViewProps) {
   const [repertoire, setRepertoire] = useState(initial)
   const [tree, setTree] = useState<MoveTree>(() => treeFromPgn(initial))
   const [currentId, setCurrentId] = useState(0)
+  const [preview, setPreview] = useState<Preview | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // What the last import did.
   const [notice, setNotice] = useState<string | null>(null)
   const [importText, setImportText] = useState('')
-  // The engine stays off here. The hook still gives the move buttons and
-  // the arrow keys.
-  const { controls } = useBoardAnalysis(tree, currentId, false, null, setCurrentId)
+  // Live Stockfish starts off, since the table already has a score for each
+  // move.
+  const analysis = useBoardAnalysis(tree, currentId, true, preview, select, false)
 
   const node = tree[currentId]
   const path = uciMoves(tree, currentId)
   const total = moveCount(tree)
   const choices = myChoices(tree, repertoire.color)
+
+  function select(id: number) {
+    setPreview(null)
+    setCurrentId(id)
+  }
 
   // A rebuilt tree has new node ids, so the board's place is found again by
   // its moves.
@@ -128,7 +138,7 @@ function RepertoireView({ name, initial }: ViewProps) {
     const nextTree = treeFromPgn(next)
     setRepertoire(next)
     setTree(nextTree)
-    setCurrentId(nodeAt(nextTree, at))
+    select(nodeAt(nextTree, at))
   }
 
   async function change(request: Promise<Repertoire>, at: string[]) {
@@ -144,15 +154,21 @@ function RepertoireView({ name, initial }: ViewProps) {
     }
   }
 
-  function play(move: Move) {
-    if (busy) return
-    const known = node.children.find((id) => tree[id].move?.lan === move.lan)
-    if (known !== undefined) {
-      setCurrentId(known)
+  // Follows moves from here, and saves any that are new.
+  function play(moves: Move[]) {
+    if (busy || moves.length === 0) return
+    const line = [...path, ...moves.map((move) => move.lan)]
+    const reached = nodeAt(tree, line)
+    if (uciMoves(tree, reached).length === line.length) {
+      select(reached)
       return
     }
-    const line = [...path, move.lan]
     void change(addRepertoireLine(name, line), line)
+  }
+
+  // Adds a move and stays here, so several replies can be added in a row.
+  function addFromTable(move: Move) {
+    void change(addRepertoireLine(name, [...path, move.lan]), path)
   }
 
   function remove() {
@@ -201,10 +217,14 @@ function RepertoireView({ name, initial }: ViewProps) {
         <StudyBoard
           node={node}
           orientation={repertoire.color}
-          preview={null}
-          onMove={play}
+          evaluation={analysis.evaluation}
+          suggestion={analysis.suggestion}
+          preview={preview}
+          onMove={(move) =>
+            play([...(preview?.moves.slice(0, preview.step) ?? []), move])
+          }
         />
-        <MoveControls {...controls} />
+        {!preview && <MoveControls {...analysis.controls} />}
         <small className="muted board-hint">
           Play a move to add it. ← and → step through the line.
         </small>
@@ -229,7 +249,7 @@ function RepertoireView({ name, initial }: ViewProps) {
               A Lichess study works, with all its chapters.
             </p>
           ) : (
-            <MoveList tree={tree} currentId={currentId} onSelect={setCurrentId} />
+            <MoveList tree={tree} currentId={currentId} onSelect={select} />
           )}
           {node.move && (
             <div className="study-actions">
@@ -247,6 +267,25 @@ function RepertoireView({ name, initial }: ViewProps) {
           )}
           {error && <p className="error">{error}</p>}
         </section>
+        {!preview && !isGameOver(node.fen) && (
+          <MovesPlayed
+            fen={node.fen}
+            color={repertoire.color}
+            known={node.children.flatMap((id) => tree[id].move?.lan ?? [])}
+            fits={(uci) => path.length > 0 || firstMoveFits(name, uci)}
+            busy={busy}
+            onAdd={addFromTable}
+            onOpen={(move) => play([move])}
+          />
+        )}
+        <AnalysisPanel
+          fen={node.fen}
+          analysis={analysis}
+          preview={preview}
+          onPreview={setPreview}
+          onPlay={play}
+          addTo="repertoire"
+        />
         {choices.length > 0 && (
           <section className="study-card">
             <strong>More than one answer</strong>
@@ -259,7 +298,7 @@ function RepertoireView({ name, initial }: ViewProps) {
               {choices.map((id) => {
                 const move = tree[id].move
                 return (
-                  <button key={id} className="quiet" onClick={() => setCurrentId(id)}>
+                  <button key={id} className="quiet" onClick={() => select(id)}>
                     {move ? `After ${moveLabel(move.before, move.san, true)}` : 'At the start'}
                   </button>
                 )

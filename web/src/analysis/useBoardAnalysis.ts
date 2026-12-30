@@ -11,8 +11,9 @@ export function useBoardAnalysis(
   active: boolean,
   preview: Preview | null,
   select: (id: number) => void,
+  startOn = true,
 ) {
-  const [engineOn, setEngineOn] = useState(true)
+  const [engineOn, setEngineOn] = useState(startOn)
   const moves = useMemo(() => uciMoves(tree, currentId), [tree, currentId])
   const live = useLiveAnalysis(tree[ROOT].fen, moves, active && engineOn)
   const best = live.current?.lines[0]
