@@ -303,6 +303,16 @@ About the repertoire:
   whose first move belongs in another part.
 - I may keep two answers for my side in one position. The page lists those
   positions, since a drill will need one answer.
+- At each position a table shows what Lichess players rated 1400 to 1999 play
+  in blitz and rapid, how it goes for my side, and Stockfish's score. The
+  page asks for the scores separately, so the moves show at once.
+- One search of 4,000,000 nodes scores all the moves in the table together.
+  Twelve moves take about a second and reach depth 13 to 15. One search per
+  move took about 3 seconds. Scores can shift by 0.1 to 0.2 pawns between
+  search sizes, enough to tell a bad move from a fine one but not to rank two
+  good ones. Live Stockfish, off until I switch it on, looks deeper.
+- The scores are saved in `data/move_scores.db`, so each position is searched
+  once.
 
 ## Architecture
 
@@ -318,7 +328,7 @@ Server: server/  (Python, FastAPI)                         localhost:8100
   Chess.com and Lichess clients (httpx2), with a cache
   py-fsrs for spaced repetition · Glicko-2 for my puzzle rating
   SQLite: data/app.db (my data, migrated) · puzzles.db, openings.db (rebuilt)
-          · lichess_cache.db (safe to delete)
+          · lichess_cache.db, move_scores.db (safe to delete)
 Scripts: server/scripts/  (run by hand: make engines, make puzzles, ...)
   puzzle CSV → puzzles.db · openings TSV → openings.db · structure miner
 Content: content/  (lessons as YAML, in git)

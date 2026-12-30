@@ -6,9 +6,11 @@ type Props = {
   preview: Preview
   onChange: (preview: Preview | null) => void
   onAdd?: () => void
+  // Where onAdd puts the moves.
+  addTo?: string
 }
 
-export function LinePreview({ preview, onChange, onAdd }: Props) {
+export function LinePreview({ preview, onChange, onAdd, addTo = 'analysis' }: Props) {
   const { title, step, moves } = preview
   const descriptions = useMemo(() => moves.map(describeMove), [moves])
   const steps = useRef<HTMLDivElement>(null)
@@ -91,7 +93,7 @@ export function LinePreview({ preview, onChange, onAdd }: Props) {
       </div>
       {onAdd && (
         <button disabled={!step} onClick={onAdd}>
-          Add {step === 1 ? 'this move' : `these ${step} moves`} to analysis
+          Add {step === 1 ? 'this move' : `these ${step} moves`} to {addTo}
         </button>
       )}
       <small className="muted">

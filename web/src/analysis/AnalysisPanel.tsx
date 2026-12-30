@@ -10,9 +10,13 @@ type Props = {
   preview: Preview | null
   onPreview: (preview: Preview | null) => void
   onPlay: (moves: Move[]) => void
+  // Where a previewed line goes when it's added.
+  addTo?: string
 }
 
-export function AnalysisPanel({ fen, analysis, preview, onPreview, onPlay }: Props) {
+export function AnalysisPanel({
+  fen, analysis, preview, onPreview, onPlay, addTo,
+}: Props) {
   const { engineOn, setEngineOn, live } = analysis
   if (preview) {
     return (
@@ -20,6 +24,7 @@ export function AnalysisPanel({ fen, analysis, preview, onPreview, onPlay }: Pro
         preview={preview}
         onChange={onPreview}
         onAdd={() => onPlay(preview.moves.slice(0, preview.step))}
+        addTo={addTo}
       />
     )
   }

@@ -16,7 +16,9 @@ from chess_trainer.puzzles.calculation import line_evaluator
 from chess_trainer.puzzles.routes import router as puzzles_router
 from chess_trainer.puzzles.set_routes import router as puzzle_sets_router
 from chess_trainer.puzzles.sprint_routes import router as puzzle_sprints_router
+from chess_trainer.repertoire.explorer_routes import router as explorer_router
 from chess_trainer.repertoire.routes import router as repertoire_router
+from chess_trainer.repertoire.scoring import move_scorer
 from chess_trainer.review.routes import router as review_router
 from chess_trainer.review.think_first_routes import router as think_first_router
 from chess_trainer.review.worker import review_worker
@@ -32,11 +34,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     review_worker.start()
     yield
     # Waiting for engines to quit blocks, so it happens off the event loop.
-    # The other engines run only if a game or a calculated line started them.
+    # The other engines run only if something started them.
     await asyncio.to_thread(review_worker.stop)
     await asyncio.to_thread(maia_player.close)
     await asyncio.to_thread(stockfish_player.close)
     await asyncio.to_thread(line_evaluator.close)
+    await asyncio.to_thread(move_scorer.close)
 
 
 app = FastAPI(title="Chess Trainer", lifespan=lifespan)
@@ -56,6 +59,7 @@ def health() -> Health:
 
 api.include_router(analysis_router)
 api.include_router(chesscom_router)
+api.include_router(explorer_router)
 api.include_router(mistakes_router)
 api.include_router(play_router)
 api.include_router(puzzles_router)

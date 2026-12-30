@@ -499,6 +499,17 @@ main:has(.study, .game-list) {
   color: var(--muted);
 }
 
+.played-table th,
+.played-table td {
+  padding-left: 8px;
+  white-space: nowrap;
+}
+
+.played-table thead th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
 .report-table .side-piece {
   font-size: 18px;
 }
